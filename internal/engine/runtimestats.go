@@ -125,6 +125,8 @@ func (r *roundTracker) see(row *RunUnitRow, start time.Time) {
 	_, loop, record := kindPhase(row.Kind)
 	switch {
 	case loop == "":
+	case record && (row.ExitCode == nil || *row.ExitCode != 0):
+		// A failed record recorded nothing; its retry ends the round.
 	case record:
 		if first, ok := r.start[loop]; ok {
 			if n, err := strconv.Atoi(row.ID); err == nil {
