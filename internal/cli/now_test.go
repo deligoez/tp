@@ -642,6 +642,33 @@ func TestNow_ANestedTaskFileWithNoRunIsUnchosen(t *testing.T) {
 	assertPlainWords(t, need["text"])
 }
 
+// tp now carries the run's time, the cycle's round counts and, in the
+// implement phase, the work ahead; tp run --status carries the same time.
+func TestNow_CarriesRunTimeRoundsAndWorkAhead(t *testing.T) {
+	t.Parallel()
+	dir, taskFile := liveRunProject(t, true)
+	holdLock(t, taskFile)
+
+	stdout, stderr, code := runTP(t, dir, "now")
+	require.Equal(t, 0, code, "tp now: %s", stderr)
+	out := decodeNow(t, stdout)
+	run, ok := out["run"].(map[string]any)
+	require.True(t, ok, "a run: %v", out["run"])
+	timed, ok := run["time"].(map[string]any)
+	require.True(t, ok, "the run carries its time: %v", run)
+	assert.Equal(t, []any{}, timed["by_kind"], "no attempt has finished")
+	assert.Len(t, timed["phases"], 0, "the running row has no start stamp")
+	assert.Equal(t, map[string]any{"review": 0.0, "audit": 0.0, "task_audits": 0.0}, out["rounds"])
+	ahead, ok := out["ahead"].(map[string]any)
+	require.True(t, ok, "the implement phase has work ahead: %v", out["ahead"])
+	assert.Equal(t, 3.0, ahead["tasks"])
+	assert.Nil(t, ahead["ratio"], "no measured task to calibrate from")
+
+	stdout, stderr, code = runTP(t, dir, "run", "--status")
+	require.Equal(t, 0, code, "run --status: %s", stderr)
+	assert.Contains(t, decodeNow(t, stdout), "time")
+}
+
 // tp now --epic <id> is about that epic: epics lists it alone.
 func TestNow_EpicFlagListsThatEpicAlone(t *testing.T) {
 	t.Parallel()
