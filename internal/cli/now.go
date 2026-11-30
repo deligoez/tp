@@ -123,12 +123,14 @@ func runNow(_ *cobra.Command, _ []string) error {
 		if errors.Is(err, engine.ErrExplicitTaskFileMissing) {
 			exitNow(err.Error(), "pass --file <task file>, or set the active one with tp use <file>")
 		}
-		several := errors.Is(err, engine.ErrMultipleTaskFiles)
-		if !several && engine.DiscoverTPDir(".") == "" {
+		// Several task files, or ones deeper than auto-detect looks: none is
+		// chosen, which is not the same as none existing.
+		unchosen := errors.Is(err, engine.ErrMultipleTaskFiles) || len(engine.UnchosenTaskFiles(".")) > 0
+		if !unchosen && engine.DiscoverTPDir(".") == "" {
 			exitNow("no tp project found: no task file and no .tp/ directory up to the git boundary", "run tp init <spec> in the project")
 		}
 		res := emptyNow(engine.ProjectRoot("."))
-		if several {
+		if unchosen {
 			// The pane cannot pass --file: it says what is missing instead.
 			res.NeedsYou = append(res.NeedsYou, noActiveFileNeed())
 		}
