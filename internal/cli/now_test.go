@@ -618,6 +618,30 @@ func TestNow_ALiveRunFindsANestedTaskFile(t *testing.T) {
 	assert.Equal(t, "nested", run["run_id"])
 }
 
+// With no run, a task file nested deeper than auto-detect looks is not
+// "no task file": tp now chooses none, and says task files exist and none is
+// chosen.
+func TestNow_ANestedTaskFileWithNoRunIsUnchosen(t *testing.T) {
+	t.Parallel()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	gitIn(t, dir, "init", "-q")
+	specDir := filepath.Join(dir, "docs", "spec")
+	require.NoError(t, os.MkdirAll(specDir, 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(specDir, "spec.md"),
+		[]byte("# Nested Spec\n## 1. Setup\n### 1.1 Seed\nSeed the project.\n"), 0o600))
+	_, stderr, code := runTP(t, dir, "init", "docs/spec/spec.md")
+	require.Equal(t, 0, code, "init: %s", stderr)
+
+	stdout, stderr, code := runTP(t, dir, "now")
+	require.Equal(t, 0, code, "tp now: %s", stderr)
+	out := decodeNow(t, stdout)
+	assert.Nil(t, out["task_file"], "nothing chose the file")
+	need := needOf(t, out, "blocker")
+	assert.Equal(t, "no-active-file", need["code"])
+	assertPlainWords(t, need["text"])
+}
+
 // tp now --epic <id> is about that epic: epics lists it alone.
 func TestNow_EpicFlagListsThatEpicAlone(t *testing.T) {
 	t.Parallel()
