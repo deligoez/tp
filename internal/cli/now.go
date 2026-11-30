@@ -32,6 +32,20 @@ type nowResult struct {
 	// exited.
 	Run   map[string]any `json:"run"`
 	Epics []nowEpic      `json:"epics"`
+	// Rounds counts the cycle's recorded rounds; null with no task file or
+	// a round state that cannot be read. Ahead is the work left in the implement phase,
+	// calibrated against the repository's done tasks; null in any other
+	// phase (spec/backlog/run-time-stats.md).
+	Rounds *nowRounds    `json:"rounds"`
+	Ahead  *engine.Ahead `json:"ahead"`
+}
+
+// nowRounds is the cycle's recorded review rounds, audit rounds and task
+// audits.
+type nowRounds struct {
+	Review     int `json:"review"`
+	Audit      int `json:"audit"`
+	TaskAudits int `json:"task_audits"`
 }
 
 // nowNeed is one thing waiting for a person, in a plain sentence that names
@@ -201,6 +215,16 @@ func buildNow(taskFilePath string, tf *model.TaskFile) (*nowResult, error) {
 		res.NeedsYou = append(res.NeedsYou, landNeed(l.ID))
 	}
 	res.Epics = nowEpics(root, flagEpicFile)
+	// No round state is no round recorded; one that cannot be read is null.
+	if st, stErr := engine.LoadReviewState(specPath); stErr == nil {
+		res.Rounds = &nowRounds{}
+		if st != nil {
+			res.Rounds = &nowRounds{Review: len(st.ReviewRounds), Audit: len(st.AuditRounds), TaskAudits: len(st.TaskAudits)}
+		}
+	}
+	if resume.Phase == engine.PhaseImplement {
+		res.Ahead = engine.ProjectWorkAhead(root, tf)
+	}
 	return res, nil
 }
 
