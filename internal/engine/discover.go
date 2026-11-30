@@ -85,6 +85,19 @@ func DiscoverTaskFileVia(dir, explicit string) (path string, viaPointer bool, er
 	}
 }
 
+// UnchosenTaskFiles returns the *.tasks.json files git sees in the repository
+// holding dir, as absolute paths: what a discovery that chose none can name
+// instead of saying there is no task file. Discovery never picks one of them,
+// since a deeper search would choose for write commands too. Nil outside a
+// repository.
+func UnchosenTaskFiles(dir string) []string {
+	root := gitToplevel(dir)
+	if root == "" {
+		return nil
+	}
+	return repoTaskFiles(root)
+}
+
 // OtherTaskFiles returns the absolute paths of the *.tasks.json files in reach
 // of dir other than path: where auto-detect looks from dir — dir itself and its
 // non-hidden immediate subdirectories — plus path's own directory, so a pointer
