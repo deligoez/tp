@@ -113,6 +113,12 @@ none chosen as active (needs_you says so); 3 outside one.`,
 func runNow(_ *cobra.Command, _ []string) error {
 	applyEpicFileFlag()
 	taskFilePath, err := engine.DiscoverTaskFile(".", flagFile)
+	if err != nil && !errors.Is(err, engine.ErrExplicitTaskFileMissing) {
+		// Discovery chose none; a run driving exactly one task file chooses it.
+		if live := engine.LiveRunTaskFiles(engine.ProjectRoot(".")); len(live) == 1 {
+			taskFilePath, err = live[0], nil
+		}
+	}
 	if err != nil {
 		if errors.Is(err, engine.ErrExplicitTaskFileMissing) {
 			exitNow(err.Error(), "pass --file <task file>, or set the active one with tp use <file>")
