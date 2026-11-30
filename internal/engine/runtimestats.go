@@ -56,8 +56,10 @@ type RoundTime struct {
 // loopTaskAudit names the task audit's rounds in RoundTime.
 const loopTaskAudit = "task-audit"
 
-// kindPhase is the phase a unit kind runs in, and the loop it belongs to
-// with whether it is that loop's record unit ("" for a kind in no loop).
+// kindPhase is the phase a unit kind runs in ("" for a task audit, which runs
+// in whichever phase is current: implement, or audit for a debt it settles),
+// and the loop it belongs to with whether it is that loop's record unit (""
+// for a kind in no loop).
 func kindPhase(k UnitKind) (phase, loop string, record bool) {
 	switch k {
 	case UnitReviewRole, UnitReviewResolve:
@@ -71,27 +73,31 @@ func kindPhase(k UnitKind) (phase, loop string, record bool) {
 	case UnitAuditRecord:
 		return PhaseAudit, PhaseAudit, true
 	case UnitTaskAuditRole:
-		return PhaseImplement, loopTaskAudit, false
+		return "", loopTaskAudit, false
 	case UnitTaskAuditRecord:
-		return PhaseImplement, loopTaskAudit, true
+		return "", loopTaskAudit, true
 	default:
 		return PhaseImplement, "", false
 	}
 }
 
-// RunTimeStats derives st's time at now.
-// RunTimeStats derives st's time at now.
-func RunTimeStats(st *RunState, now time.Time) RunTime {
+// RunTimeStats derives st's time at now. live says the run's driver still
+// holds it: an attempt a dead run left unfinished is still going nowhere, so
+// only a live run's unfinished attempts keep a phase open.
+func RunTimeStats(st *RunState, now time.Time, live bool) RunTime {
 	out := RunTime{ByKind: []KindTime{}, Phases: []PhaseSpan{}, Rounds: []RoundTime{}}
 	finished := 0
 	rounds := roundTracker{start: map[string]time.Time{}, done: []RoundTime{}}
+	current := PhaseImplement
 	for i := range st.Units {
 		row := &st.Units[i]
 		start, err := time.Parse(time.RFC3339Nano, row.StartedAt)
 		hasStart := err == nil
-		if hasStart {
-			phase, _, _ := kindPhase(row.Kind)
-			out.Phases = spanPhase(out.Phases, phase, start, rowEnd(row, start))
+		if phase, _, _ := kindPhase(row.Kind); phase != "" {
+			current = phase
+		}
+		if hasStart && (live || row.DurationSeconds != nil) {
+			out.Phases = spanPhase(out.Phases, current, start, rowEnd(row, start))
 		}
 		if row.DurationSeconds == nil {
 			continue

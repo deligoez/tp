@@ -39,7 +39,7 @@ func TestRunTimeStats_KindsPhasesAndRounds(t *testing.T) {
 		statsRow(8, UnitAuditRole, "spec-coverage", 500, -1),
 	}}
 
-	got := RunTimeStats(st, statsT0.Add(600*time.Second))
+	got := RunTimeStats(st, statsT0.Add(600*time.Second), true)
 
 	assert.Equal(t, []KindTime{
 		{Kind: UnitImplement, Units: 3, Seconds: 350},
@@ -70,7 +70,7 @@ func TestRunTimeStats_GatesSumRowsAndMainGates(t *testing.T) {
 	row.GateSeconds, row.WaitSeconds = &gate, &wait
 	st := &RunState{Units: []RunUnitRow{row}, MainGates: []RunMainGateRow{{ID: "a", WaitSeconds: 3, GateSeconds: 20}}}
 
-	got := RunTimeStats(st, statsT0.Add(time.Hour))
+	got := RunTimeStats(st, statsT0.Add(time.Hour), true)
 	require.NotNil(t, got.GateSeconds)
 	require.NotNil(t, got.GateWaitSeconds)
 	assert.InDelta(t, 50, *got.GateSeconds, 0.001)

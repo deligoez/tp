@@ -115,7 +115,7 @@ func runStatusPayload(st *engine.RunState, taskFilePath string, wf *model.Workfl
 		"wall_clock_seconds": st.Totals.WallClockSeconds,
 		"spend_usd":          st.Totals.SpendUSD,
 		// Derived from the rows at read time (spec/backlog/run-time-stats.md).
-		"time": engine.RunTimeStats(st, time.Now()),
+		"time": engine.RunTimeStats(st, time.Now(), runState == runStateInFlight),
 		"caps": map[string]any{
 			"max_units":              wf.RunMaxUnits,
 			"max_wall_clock_seconds": wf.RunMaxWallClockSeconds,
