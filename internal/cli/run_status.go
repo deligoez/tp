@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/deligoez/tp/internal/engine"
 	"github.com/deligoez/tp/internal/model"
@@ -113,6 +114,8 @@ func runStatusPayload(st *engine.RunState, taskFilePath string, wf *model.Workfl
 		"units_done":         st.Totals.Units,
 		"wall_clock_seconds": st.Totals.WallClockSeconds,
 		"spend_usd":          st.Totals.SpendUSD,
+		// Derived from the rows at read time (spec/backlog/run-time-stats.md).
+		"time": engine.RunTimeStats(st, time.Now()),
 		"caps": map[string]any{
 			"max_units":              wf.RunMaxUnits,
 			"max_wall_clock_seconds": wf.RunMaxWallClockSeconds,
