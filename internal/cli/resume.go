@@ -120,6 +120,12 @@ func resolveCycle(args []string) (taskFilePath, specPath string, tf *model.TaskF
 			return "", "", nil
 		}
 		if err != nil {
+			if unchosen := engine.UnchosenTaskFiles("."); len(unchosen) > 0 {
+				output.Error(ExitFile, "no task file chosen: "+namedCandidates(unchosen),
+					"pass a spec path, or choose one with tp use <file>")
+				os.Exit(ExitFile)
+				return "", "", nil
+			}
 			output.Error(ExitFile, "no task file found", "run tp init <spec> or pass a spec path")
 			os.Exit(ExitFile)
 			return "", "", nil
@@ -135,6 +141,27 @@ func resolveCycle(args []string) (taskFilePath, specPath string, tf *model.TaskF
 		specPath, _ = engine.ResolveSpecPath(discovered, loaded.Spec)
 	}
 	return taskFilePath, specPath, tf
+}
+
+// maxNamedCandidates bounds how many task files an error names before it
+// counts the rest.
+const maxNamedCandidates = 5
+
+// namedCandidates lists task files relative to the working directory, the
+// first maxNamedCandidates of them and a count of the rest.
+func namedCandidates(paths []string) string {
+	cwd, _ := os.Getwd()
+	names := make([]string, 0, maxNamedCandidates)
+	for _, p := range paths[:min(len(paths), maxNamedCandidates)] {
+		if rel, err := filepath.Rel(cwd, p); err == nil {
+			p = rel
+		}
+		names = append(names, p)
+	}
+	if rest := len(paths) - len(names); rest > 0 {
+		names = append(names, fmt.Sprintf("and %d more", rest))
+	}
+	return strings.Join(names, ", ")
 }
 
 // resumeJSON renders the resume result as JSON, stripping the human-facing
