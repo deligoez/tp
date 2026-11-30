@@ -566,6 +566,58 @@ func TestNow_SeveralTaskFilesAndNoneActiveIsANeed(t *testing.T) {
 	assert.Len(t, epics, 2)
 }
 
+// When discovery chooses no task file, a live run chooses it: tp now reports
+// the task file whose run lock is held, and its run. A run state whose lock
+// nobody holds chooses nothing.
+func TestNow_ALiveRunChoosesTheTaskFileDiscoveryCannot(t *testing.T) {
+	t.Parallel()
+	dir, taskFile := liveRunProject(t, true)
+	body, err := os.ReadFile(taskFile)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "other.tasks.json"), body, 0o600))
+
+	stdout, stderr, code := runTP(t, dir, "now")
+	require.Equal(t, 0, code, "tp now: %s", stderr)
+	assert.Nil(t, decodeNow(t, stdout)["task_file"], "a run state nobody holds chooses nothing")
+
+	holdLock(t, taskFile)
+	stdout, stderr, code = runTP(t, dir, "now")
+	require.Equal(t, 0, code, "tp now: %s", stderr)
+	out := decodeNow(t, stdout)
+	assert.Equal(t, "spec.tasks.json", out["task_file"])
+	run, ok := out["run"].(map[string]any)
+	require.True(t, ok, "the live run is reported: %v", out["run"])
+	assert.Equal(t, "live", run["run_id"])
+}
+
+// A task file nested deeper than auto-detect looks is found through its live
+// run too.
+func TestNow_ALiveRunFindsANestedTaskFile(t *testing.T) {
+	t.Parallel()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	gitIn(t, dir, "init", "-q")
+	specDir := filepath.Join(dir, "docs", "spec")
+	require.NoError(t, os.MkdirAll(specDir, 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(specDir, "spec.md"),
+		[]byte("# Nested Spec\n## 1. Setup\n### 1.1 Seed\nSeed the project.\n"), 0o600))
+	_, stderr, code := runTP(t, dir, "init", "docs/spec/spec.md")
+	require.Equal(t, 0, code, "init: %s", stderr)
+	taskFile := filepath.Join(specDir, "spec.tasks.json")
+	raw, err := json.Marshal(engine.RunState{RunID: "nested", Phase: engine.PhaseImplement, Units: []engine.RunUnitRow{}})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(engine.RunStatePath(dir, taskFile), raw, 0o600))
+	holdLock(t, taskFile)
+
+	stdout, stderr, code := runTP(t, dir, "now")
+	require.Equal(t, 0, code, "tp now: %s", stderr)
+	out := decodeNow(t, stdout)
+	assert.Equal(t, "docs/spec/spec.tasks.json", out["task_file"])
+	run, ok := out["run"].(map[string]any)
+	require.True(t, ok, "the live run is reported: %v", out["run"])
+	assert.Equal(t, "nested", run["run_id"])
+}
+
 // tp now --epic <id> is about that epic: epics lists it alone.
 func TestNow_EpicFlagListsThatEpicAlone(t *testing.T) {
 	t.Parallel()
