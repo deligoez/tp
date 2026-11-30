@@ -178,7 +178,7 @@ function readySection(now: NowView, lang: Lang): Section {
 }
 
 // countsSection is one row, drawn as a heading: no task file says so, or,
-// with several and none chosen as active (tp now's no-active-file need),
+// with task files and none chosen as active (tp now's no-active-file need),
 // that none is chosen.
 function countsSection(now: NowView, lang: Lang): Section {
   const w = WORDS[lang]
