@@ -152,6 +152,47 @@ func TestEstimateRatio_MedianOverMeasuredTasks(t *testing.T) {
 	assert.InDelta(t, 2, ratio, 0.001)
 }
 
+// The median of an even sample is the mean of the two middle ratios, of an
+// odd one the middle ratio; a one-minute estimate and a sub-minute task are
+// measured, a task closed the instant it started is not.
+func TestEstimateRatio_MedianOfOddAndEvenSamples(t *testing.T) {
+	even := []*model.Task{
+		measuredTask(10, 10), measuredTask(10, 20), measuredTask(10, 30),
+		measuredTask(10, 50), measuredTask(10, 60), measuredTask(1, 0.5),
+		measuredTask(10, 0),
+	}
+	ratio, sample, ok := EstimateRatio(even)
+	require.True(t, ok)
+	assert.Equal(t, 6, sample, "the instant task is not measured")
+	assert.InDelta(t, 2.5, ratio, 0.001, "between 2 and 3")
+
+	ratio, sample, ok = EstimateRatio(even[1:6])
+	require.True(t, ok)
+	assert.Equal(t, 5, sample)
+	assert.InDelta(t, 3, ratio, 0.001, "the middle of 0.5, 2, 3, 5, 6")
+
+	ratio, _, ok = EstimateRatio(even[:3])
+	assert.False(t, ok)
+	assert.Zero(t, ratio, "too few measured tasks carry no ratio")
+}
+
+// A run with nothing finished has no pace; a phase whose running attempt is
+// followed by a finished one is still going, and a later row that started
+// earlier moves the phase's start back.
+func TestRunTimeStats_RunningPhasesAndEarlierStarts(t *testing.T) {
+	st := &RunState{Totals: RunTotals{WallClockSeconds: 50}, Units: []RunUnitRow{
+		statsRow(1, UnitImplement, "a", 100, -1),
+	}}
+	assert.Nil(t, RunTimeStats(st, statsT0.Add(time.Hour), true).SecondsPerUnit, "no attempt finished")
+
+	st.Units = append(st.Units, statsRow(2, UnitImplement, "b", 50, 10))
+	got := RunTimeStats(st, statsT0.Add(1000*time.Second), true)
+	require.Len(t, got.Phases, 1)
+	assert.Nil(t, got.Phases[0].EndedAt, "a still running")
+	assert.Equal(t, statsT0.Add(50*time.Second).Format(time.RFC3339), got.Phases[0].StartedAt)
+	assert.InDelta(t, 950, got.Phases[0].Seconds, 0.001)
+}
+
 // The work ahead is the estimates of the tasks not done, scaled by a ratio
 // when there is one.
 func TestWorkAhead_ScalesTheRemainingEstimates(t *testing.T) {
