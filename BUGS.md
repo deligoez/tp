@@ -8,12 +8,7 @@ fix needs a design choice leaves this file for a decision note.
 
 ## Needs an operator decision
 
-- **With no live run, a project whose task files sit deeper than auto-detect looks reads as having
-  none.** Repro: task files only under `docs/spec/`, no `tp use`, no run; `tp now` gives
-  `task_file: null` and no need, so the pane says "no task file yet", and a bare `tp resume` exits 3
-  with "no task file found". 1.36.2 covers only the live-run case (`TestNow_ALiveRunFindsANestedTaskFile`).
-  The choice: search deeper, or say "task files exist, none active" (`no-active-file`) without
-  choosing one.
+None open.
 
 ## Fix track
 
