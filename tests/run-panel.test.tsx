@@ -169,6 +169,88 @@ test('the rows name the phase, the caps and each running slot', async () => {
   ])
 })
 
+// A run's time and the cycle's rounds and work ahead, as tp v1.37.0 sends them.
+const TIMED = {
+  ...NOW,
+  rounds: { review: 4, audit: 2, task_audits: 0 },
+  ahead: { tasks: 6, estimate_minutes: 90, ratio: 0.5, sample: 40, minutes: 45 },
+  run: {
+    ...NOW.run,
+    time: {
+      by_kind: [
+        { kind: 'implement', units: 10, seconds: 3000 },
+        { kind: 'audit-role', units: 3, seconds: 900 },
+      ],
+      phases: [
+        { phase: 'implement', started_at: '2026-11-25T10:00:00Z', ended_at: '2026-11-25T10:40:00Z', seconds: 2400 },
+        { phase: 'audit', started_at: '2026-11-25T10:41:00Z', ended_at: null, seconds: 60 },
+      ],
+      rounds: [{ loop: 'audit', round: 2, seconds: 840 }],
+      gate_seconds: 300,
+      gate_wait_seconds: 30,
+      seconds_per_unit: 200,
+    },
+  },
+}
+
+test('the run view adds the rounds, phases, unit time by kind and work ahead', async () => {
+  const read = toNow(TIMED, 0)!
+  const at = Date.parse('2026-11-25T10:51:00Z')
+  const rows = runRows(read.run!, 'en', at, read.now)
+  const tail = rows.slice(rows.findIndex(row => row.text === 'Rounds'))
+  expect(tail.map(row => row.text)).toEqual([
+    'Rounds',
+    'Review 4, audit 2',
+    'Audit round 2 took 14m 0s',
+    'Phases',
+    'Implement 40m 0s',
+    'Audit 10m 0s, ongoing',
+    'Unit time by kind',
+    'Implement: 10 units, 50m 0s (avg 5m 0s)',
+    'Audit role: 3 units, 15m 0s (avg 5m 0s)',
+    'Pace 3m 20s per unit',
+    'Gates 5m 0s, waited 30s for a slot',
+    'Work ahead',
+    '6 tasks, about 45m 0s of work',
+    'Estimates ×0.50, from 40 done tasks',
+  ])
+  expect(tail.filter(row => row.tone === 'head').map(row => row.text)).toEqual(['Rounds', 'Phases', 'Unit time by kind', 'Work ahead'])
+
+  const tr = runRows(read.run!, 'tr', at, read.now).map(row => row.text)
+  expect(tr.slice(tr.indexOf('Turlar'))).toEqual([
+    'Turlar',
+    'İnceleme 4, denetim 2',
+    '2. denetim turu 14dk 0sn sürdü',
+    'Aşamalar',
+    'Uygulama 40dk 0sn',
+    'Denetim 10dk 0sn, sürüyor',
+    'Türe göre birim süresi',
+    'Uygulama: 10 birim, 50dk 0sn (ort. 5dk 0sn)',
+    'Denetim rolü: 3 birim, 15dk 0sn (ort. 5dk 0sn)',
+    'Tempo: birim başına 3dk 20sn',
+    'Kalite kapıları 5dk 0sn, sıra beklemesi 30sn',
+    'Kalan iş',
+    '6 görev, yaklaşık 45dk 0sn iş',
+    'Tahminler ×0.50, 40 bitmiş göreve göre',
+  ])
+})
+
+// A tp before v1.37.0 sends none of it, and the run view is as it was; an
+// uncalibrated estimate says why, and no gate line is drawn without gates.
+test('the run time groups are left out when tp sends nothing for them', async () => {
+  const old = toNow(NOW, 0)!
+  expect(runRows(old.run!, 'en', AT, old.now).some(row => row.text === 'Rounds' || row.text === 'Phases')).toBe(false)
+
+  const raw = toNow(
+    { ...TIMED, ahead: { ...TIMED.ahead, ratio: null, sample: 3, minutes: 90 }, run: { ...TIMED.run, time: { ...TIMED.run.time, gate_seconds: null, gate_wait_seconds: null } } },
+    0,
+  )!
+  const texts = runRows(raw.run!, 'en', AT, raw.now).map(row => row.text)
+  expect(texts).toContain('By estimate: 3 measured tasks are too few to calibrate')
+  expect(texts).toContain('6 tasks, about 1h 30m of work')
+  expect(texts.some(text => text.startsWith('Gates'))).toBe(false)
+})
+
 test('the now view reads in Turkish, titles as written', async () => {
   const read = toNow(NOW, 0)!
   expect(nowRows(read.now, read.run, 'tr', AT, 40).map(row => row.text)).toEqual([
