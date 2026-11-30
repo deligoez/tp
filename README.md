@@ -690,7 +690,10 @@ lives in the corpus and reaches the unit through the prompt tp emits. Every hook
 The plugin also carries a panel (`hooks/run-panel.tsx`, a Claude Code hooks module): a small read-only
 dashboard of the work in progress, read from `tp now`. Its Now view shows what is running or held and by
 whom, what waits to be landed, what needs you, the task counts, each epic's progress and what is ready
-next; Tasks, Epics and Run views and a task's detail sit behind the keys 1 to 4. It reads every few
+next; Tasks, Epics and Run views and a task's detail sit behind the keys 1 to 4. The Run view adds the
+run's time: the cycle's review and audit rounds and how long this run's took, each phase's span, unit
+time by kind with the pace and gate waits, and in the implement phase the work ahead, its estimates
+scaled by how long the project's done tasks took against theirs. It reads every few
 seconds while a run or an agent holds work, and once a minute otherwise. A run that starts opens the
 pane once; `/tp-run` opens it by hand. It speaks English or Turkish: `panel.language` in
 `.tp/config.json`, then Claude Code's language setting, then the system locale. The panel only reads:
