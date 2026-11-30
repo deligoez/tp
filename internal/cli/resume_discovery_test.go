@@ -21,6 +21,26 @@ func TestResume_NoTaskFileNoArgExit3(t *testing.T) {
 	assert.NotContains(t, stderr, "multiple task files")
 }
 
+// A task file nested deeper than auto-detect looks is named, not denied: the
+// no-argument form exits 3 naming the candidate and how to choose it.
+func TestResume_NestedTaskFileNoArgNamesTheCandidate(t *testing.T) {
+	t.Parallel()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	gitIn(t, dir, "init", "-q")
+	specDir := filepath.Join(dir, "docs", "spec")
+	require.NoError(t, os.MkdirAll(specDir, 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(specDir, "spec.md"), []byte("# Spec\n"), 0o600))
+	_, stderr, code := runTP(t, dir, "init", "docs/spec/spec.md")
+	require.Equal(t, 0, code, "init: %s", stderr)
+
+	_, stderr, code = runTP(t, dir, "resume")
+	assert.Equal(t, 3, code, stderr)
+	assert.Contains(t, stderr, "docs/spec/spec.tasks.json", "the error names the candidate")
+	assert.Contains(t, stderr, "tp use", "the hint says how to choose one")
+	assert.NotContains(t, stderr, "no task file found", "a task file exists, so not-found is wrong")
+}
+
 // TestResume_SeveralTaskFilesNoArgNamesTheCandidates: with two task files and
 // no active pointer, the no-argument form said "no task file found" whatever
 // discovery failed on. It must report the discovery error the other commands
