@@ -151,6 +151,11 @@ const maxNamedCandidates = 5
 // first maxNamedCandidates of them and a count of the rest.
 func namedCandidates(paths []string) string {
 	cwd, _ := os.Getwd()
+	// git names the repository by its real path; a cwd reached through a
+	// symlink would otherwise make every name climb out and back in.
+	if resolved, err := filepath.EvalSymlinks(cwd); err == nil {
+		cwd = resolved
+	}
 	names := make([]string, 0, maxNamedCandidates)
 	for _, p := range paths[:min(len(paths), maxNamedCandidates)] {
 		if rel, err := filepath.Rel(cwd, p); err == nil {
