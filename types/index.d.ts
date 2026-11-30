@@ -39,8 +39,32 @@ export type RunView = {
   caps: { max_units: number; max_wall_clock_seconds: number; max_budget_usd: number }
   running: RunSlot[]
   last_finished: FinishedUnit | null
+  // The run's time, derived by tp at read time; null from a tp before
+  // v1.37.0 (spec/backlog/run-time-stats.md).
+  time: RunTime | null
   read_at: number
 }
+
+// RunTime is a run's time: unit time per kind (pooled units overlap, so it
+// is not wall-clock time), each phase's wall-clock span, the rounds this run
+// drove, gate time and slot waits (null when none was recorded), and the
+// wall-clock time per finished attempt.
+export type RunTime = {
+  by_kind: { kind: string; units: number; seconds: number }[]
+  phases: { phase: string; started_at: string; ended_at: string | null; seconds: number }[]
+  rounds: { loop: string; round: number; seconds: number }[]
+  gate_seconds: number | null
+  gate_wait_seconds: number | null
+  seconds_per_unit: number | null
+}
+
+// The cycle's recorded rounds, from the round state.
+export type RoundCounts = { review: number; audit: number; task_audits: number }
+
+// The work left in the implement phase: the tasks not done, their estimate,
+// and that estimate scaled by ratio (null when too few done tasks were
+// measured, sample of them) into minutes of work.
+export type WorkAhead = { tasks: number; estimate_minutes: number; ratio: number | null; sample: number; minutes: number }
 
 // What waits for a person: kind is blocker, escalation, decision, cap, land
 // or run; code is a word that does not change with tp's English text (a stop
@@ -78,6 +102,10 @@ export type NowView = {
   landing: LandingTask[]
   ready: ReadyTask[]
   epics: EpicProgress[] | null
+  // null from a tp before v1.37.0, with no task file, and (ahead) outside
+  // the implement phase.
+  rounds: RoundCounts | null
+  ahead: WorkAhead | null
   read_at: number
 }
 

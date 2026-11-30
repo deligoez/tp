@@ -1,4 +1,4 @@
-import type { Lang, NowView, RunSlot, RunView, TaskDetail } from '../types'
+import type { Lang, NowView, RunSlot, RunTime, RunView, TaskDetail } from '../types'
 import { capital, needLine, WORDS } from './panel-words'
 
 // The pane's views as rows of words, kept apart from the drawing so each
@@ -29,9 +29,54 @@ function slotRow(slot: RunSlot, now: number, lang: Lang): PanelRow {
   return { text: w.slot(slot.id, w.kind(slot.kind), slot.attempt, ageOf(slot.started_at, now, lang)) }
 }
 
+// timeRows says a run's time, each group under its heading and left out when
+// tp sent nothing for it (spec/backlog/run-time-stats.md): the cycle's rounds
+// and how long this run's took, the phases, unit time by kind with the pace
+// and the gates, and the work ahead.
+function timeRows(time: RunTime | null, cycle: NowView | null | undefined, lang: Lang, now: number): PanelRow[] {
+  const w = WORDS[lang]
+  const rows: PanelRow[] = []
+  const rounds = cycle?.rounds
+  if (rounds || (time && time.rounds.length > 0)) {
+    rows.push(heading(w.roundsHead))
+    if (rounds) rows.push({ text: w.roundCounts(rounds.review, rounds.audit, rounds.task_audits) })
+    for (const r of time?.rounds ?? []) rows.push({ text: w.roundTook(r.loop, r.round, w.duration(r.seconds)) })
+  }
+  if (time && time.phases.length > 0) {
+    rows.push(heading(w.phasesHead))
+    for (const p of time.phases) {
+      // A phase still running counts on to now between reads.
+      const started = Date.parse(p.started_at)
+      const seconds = p.ended_at === null && !Number.isNaN(started) ? Math.max(p.seconds, (now - started) / 1000) : p.seconds
+      rows.push({ text: w.phaseSpan(p.phase, w.duration(seconds), p.ended_at === null) })
+    }
+  }
+  if (time && time.by_kind.length > 0) {
+    rows.push(heading(w.kindsHead))
+    for (const k of time.by_kind) {
+      rows.push({ text: w.kindTime(w.kind(k.kind), k.units, w.duration(k.seconds), w.duration(k.seconds / k.units)) })
+    }
+    if (time.seconds_per_unit !== null) rows.push({ text: w.pace(w.duration(time.seconds_per_unit)) })
+    if (time.gate_seconds !== null) {
+      rows.push({ text: w.gates(w.duration(time.gate_seconds), w.duration(time.gate_wait_seconds ?? 0)) })
+    }
+  }
+  const ahead = cycle?.ahead
+  if (ahead) {
+    rows.push(heading(w.aheadHead))
+    rows.push({ text: w.ahead(ahead.tasks, w.duration(ahead.minutes * 60)) })
+    rows.push({
+      text: ahead.ratio === null ? w.aheadRaw(ahead.sample) : w.aheadBasis(ahead.ratio.toFixed(2), ahead.sample),
+      tone: 'quiet',
+    })
+  }
+  return rows
+}
+
 // runRows says a run: its phase and state, units, time and spend against
-// their caps, each running slot, the last finished unit and why it stopped.
-export function runRows(view: RunView, lang: Lang, now: number): PanelRow[] {
+// their caps, each running slot, the last finished unit and why it stopped,
+// then its time in detail, with cycle's rounds and work ahead when given.
+export function runRows(view: RunView, lang: Lang, now: number, cycle?: NowView | null): PanelRow[] {
   const w = WORDS[lang]
   const caps = view.caps
   const live = view.run_state === 'in_flight'
@@ -61,7 +106,7 @@ export function runRows(view: RunView, lang: Lang, now: number): PanelRow[] {
     rows.push({ text: w.last(last.id, w.kind(last.kind), last.exit_code, took), tone: 'quiet' })
   }
   if (view.stop_reason) rows.push({ text: w.stopped(w.stop(view.stop_reason)) })
-  return rows
+  return rows.concat(timeRows(view.time, cycle, lang, now))
 }
 
 // A Section is a group of rows under an optional heading. The heading is

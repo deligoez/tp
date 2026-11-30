@@ -1,7 +1,19 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { FinishedUnit, Lang, NowView, RunSlot, RunView, Screen, TaskDetail, ViewName } from '../types'
+import type {
+  FinishedUnit,
+  Lang,
+  NowView,
+  RoundCounts,
+  RunSlot,
+  RunTime,
+  RunView,
+  Screen,
+  TaskDetail,
+  ViewName,
+  WorkAhead,
+} from '../types'
 import { detailRows, epicsRows, fitRow, glanceRows, nowRows, runRows, tasksRows } from './panel-rows'
 import type { PanelRow } from './panel-rows'
 import { resolveLanguage, WORDS } from './panel-words'
@@ -24,10 +36,10 @@ const IDLE_EVERY = 12
 // Change a tag when its value's fields change: it declines what an earlier
 // version stored, which outlives a reload.
 const run = atom({ plugin: 'tp', key: 'run' } as const, null as RunView | null, {
-  shape: 'run-3',
+  shape: 'run-4',
 })
 const nowState = atom({ plugin: 'tp', key: 'now' } as const, null as NowView | null, {
-  shape: 'now-1',
+  shape: 'now-2',
 })
 const screenState = atom(
   { plugin: 'tp', key: 'screen' } as const,
@@ -71,6 +83,7 @@ export function toView(payload: Record<string, unknown>, now: number): RunView |
     },
     running: Array.isArray(payload.running) ? (payload.running as RunSlot[]) : [],
     last_finished: lastFinished(payload),
+    time: payload.time && typeof payload.time === 'object' ? (payload.time as RunTime) : null,
     read_at: now,
   }
 }
@@ -95,6 +108,8 @@ export function toNow(payload: Record<string, unknown>, at: number): { now: NowV
       landing: list(payload.landing),
       ready: list(payload.ready),
       epics: Array.isArray(payload.epics) ? (payload.epics as NowView['epics']) : null,
+      rounds: payload.rounds && typeof payload.rounds === 'object' ? (payload.rounds as RoundCounts) : null,
+      ahead: payload.ahead && typeof payload.ahead === 'object' ? (payload.ahead as WorkAhead) : null,
       read_at: at,
     },
     run: runPayload ? toView(runPayload, at) : null,
@@ -419,7 +434,7 @@ export const register: Register = on => {
       )
     } else if (screen.view === 'tasks') rows = tasksRows(now, lang, at)
     else if (screen.view === 'epics') rows = epicsRows(now, lang, columns)
-    else if (screen.view === 'run') rows = view ? runRows(view, lang, at) : [{ text: w.noRun, tone: 'quiet' }]
+    else if (screen.view === 'run') rows = view ? runRows(view, lang, at, now) : [{ text: w.noRun, tone: 'quiet' }]
     else rows = nowRows(now, view, lang, at, Math.max(1, e.props.scroll.bodyRows - CHROME_ROWS), columns)
     return (
       <Box flexDirection="column">

@@ -45,6 +45,20 @@ export type Words = {
   last: (id: string, kind: string, exit: number | null, took: string) => string
   stopped: (reason: string) => string
   noRun: string
+  // The run's time (spec/backlog/run-time-stats.md).
+  roundsHead: string
+  roundCounts: (review: number, audit: number, taskAudits: number) => string
+  roundTook: (loop: string, round: number, took: string) => string
+  phasesHead: string
+  phaseSpan: (phase: string, took: string, ongoing: boolean) => string
+  kindsHead: string
+  kindTime: (kind: string, units: number, took: string, avg: string) => string
+  pace: (took: string) => string
+  gates: (gate: string, wait: string) => string
+  aheadHead: string
+  ahead: (tasks: number, took: string) => string
+  aheadBasis: (ratio: string, sample: number) => string
+  aheadRaw: (sample: number) => string
   need: (kind: string) => string
   // needText words a need from its code, or nothing for a code it has no
   // words for (tp's own text is shown then).
@@ -96,6 +110,19 @@ const PHASE_TR: Record<string, string> = {
   implement: 'uygulama aşaması',
   audit: 'denetim aşaması',
   release: 'yayın aşaması',
+}
+
+// A round's loop, as tp's RoundTime names it.
+const LOOP_EN: Record<string, string> = { review: 'Review', audit: 'Audit', 'task-audit': 'Task audit' }
+const LOOP_TR: Record<string, string> = { review: 'inceleme', audit: 'denetim', 'task-audit': 'görev denetimi' }
+
+// A phase's bare name, for the phase timeline.
+const PHASE_NAME_TR: Record<string, string> = {
+  review: 'İnceleme',
+  decompose: 'Ayrıştırma',
+  implement: 'Uygulama',
+  audit: 'Denetim',
+  release: 'Yayın',
 }
 
 const STATE_EN: Record<string, string> = {
@@ -280,6 +307,20 @@ const EN: Words = {
   last: (id, kind, exit, took) => `Last: ${id} ${kind}, exit ${exit}${took ? ` after ${took}` : ''}`,
   stopped: reason => `Stopped: ${reason}`,
   noRun: 'No run in this project yet.',
+  roundsHead: 'Rounds',
+  roundCounts: (review, audit, taskAudits) =>
+    `Review ${review}, audit ${audit}${taskAudits > 0 ? `, task audits ${taskAudits}` : ''}`,
+  roundTook: (loop, round, took) => `${LOOP_EN[loop] ?? loop} round ${round} took ${took}`,
+  phasesHead: 'Phases',
+  phaseSpan: (phase, took, ongoing) => `${capital(phase, 'en')} ${took}${ongoing ? ', ongoing' : ''}`,
+  kindsHead: 'Unit time by kind',
+  kindTime: (kind, units, took, avg) => `${capital(kind, 'en')}: ${units} ${units === 1 ? 'unit' : 'units'}, ${took} (avg ${avg})`,
+  pace: took => `Pace ${took} per unit`,
+  gates: (gate, wait) => `Gates ${gate}, waited ${wait} for a slot`,
+  aheadHead: 'Work ahead',
+  ahead: (tasks, took) => `${tasks} ${tasks === 1 ? 'task' : 'tasks'}, about ${took} of work`,
+  aheadBasis: (ratio, sample) => `Estimates ×${ratio}, from ${sample} done tasks`,
+  aheadRaw: sample => `By estimate: ${sample} measured tasks are too few to calibrate`,
   need: kind => NEED_EN[kind] ?? kind,
   needText: need => sayNeed(NEED_TEXT_EN, need),
   holder: holder => holder,
@@ -330,6 +371,20 @@ const TR: Words = {
   last: (id, kind, exit, took) => `Son: ${id} ${kind}, çıkış kodu ${exit}${took ? `, ${took} sürdü` : ''}`,
   stopped: reason => `Durdu: ${reason}`,
   noRun: 'Bu projede henüz koşu yok.',
+  roundsHead: 'Turlar',
+  roundCounts: (review, audit, taskAudits) =>
+    `İnceleme ${review}, denetim ${audit}${taskAudits > 0 ? `, görev denetimi ${taskAudits}` : ''}`,
+  roundTook: (loop, round, took) => `${round}. ${LOOP_TR[loop] ?? loop} turu ${took} sürdü`,
+  phasesHead: 'Aşamalar',
+  phaseSpan: (phase, took, ongoing) => `${PHASE_NAME_TR[phase] ?? phase} ${took}${ongoing ? ', sürüyor' : ''}`,
+  kindsHead: 'Türe göre birim süresi',
+  kindTime: (kind, units, took, avg) => `${capital(kind, 'tr')}: ${units} birim, ${took} (ort. ${avg})`,
+  pace: took => `Tempo: birim başına ${took}`,
+  gates: (gate, wait) => `Kalite kapıları ${gate}, sıra beklemesi ${wait}`,
+  aheadHead: 'Kalan iş',
+  ahead: (tasks, took) => `${tasks} görev, yaklaşık ${took} iş`,
+  aheadBasis: (ratio, sample) => `Tahminler ×${ratio}, ${sample} bitmiş göreve göre`,
+  aheadRaw: sample => `Tahmine göre: ${sample} ölçülmüş görev ayar için az`,
   need: kind => NEED_TR[kind] ?? kind,
   needText: need => sayNeed(NEED_TEXT_TR, need),
   holder: holder => HOLDER_TR[holder] ?? holder,
