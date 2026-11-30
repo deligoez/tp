@@ -77,6 +77,52 @@ func TestRunTimeStats_GatesSumRowsAndMainGates(t *testing.T) {
 	assert.InDelta(t, 8, *got.GateWaitSeconds, 0.001)
 }
 
+// A task audit that runs in the audit phase belongs to the audit phase: it
+// does not stretch the implement span over the audit.
+func TestRunTimeStats_ATaskAuditJoinsThePhaseItRunsIn(t *testing.T) {
+	st := &RunState{Units: []RunUnitRow{
+		statsRow(1, UnitImplement, "a", 0, 100),
+		statsRow(2, UnitAuditRole, "security", 200, 50),
+		statsRow(3, UnitTaskAuditRole, "a", 260, 10),
+		statsRow(4, UnitAuditRecord, "1", 300, 10),
+	}}
+	got := RunTimeStats(st, statsT0.Add(time.Hour), true)
+	require.Len(t, got.Phases, 2)
+	assert.InDelta(t, 100, got.Phases[0].Seconds, 0.001, "implement ends with its last unit")
+	assert.InDelta(t, 110, got.Phases[1].Seconds, 0.001)
+}
+
+// A record attempt that fails does not end its round: the retry that
+// succeeds does, and the round runs from its first role unit to that retry.
+func TestRunTimeStats_AFailedRecordDoesNotEndTheRound(t *testing.T) {
+	failed := statsRow(2, UnitAuditRecord, "1", 100, 10)
+	one := 1
+	failed.ExitCode = &one
+	st := &RunState{Units: []RunUnitRow{
+		statsRow(1, UnitAuditRole, "security", 0, 100),
+		failed,
+		statsRow(3, UnitAuditRecord, "1", 120, 10),
+	}}
+	got := RunTimeStats(st, statsT0.Add(time.Hour), true)
+	assert.Equal(t, []RoundTime{{Loop: PhaseAudit, Round: 1, Seconds: 130}}, got.Rounds)
+}
+
+// A run that is not live has no phase still going: an attempt it left
+// unfinished ends nothing, and the phase closes at its last known end.
+func TestRunTimeStats_ADeadRunHasNoOngoingPhase(t *testing.T) {
+	st := &RunState{Units: []RunUnitRow{
+		statsRow(1, UnitImplement, "a", 0, 100),
+		statsRow(2, UnitImplement, "b", 50, -1),
+	}}
+	got := RunTimeStats(st, statsT0.Add(time.Hour), false)
+	require.Len(t, got.Phases, 1)
+	require.NotNil(t, got.Phases[0].EndedAt, "nothing runs in a dead run")
+	assert.InDelta(t, 100, got.Phases[0].Seconds, 0.001)
+
+	live := RunTimeStats(st, statsT0.Add(time.Hour), true)
+	assert.Nil(t, live.Phases[0].EndedAt, "a live run's unfinished attempt is still going")
+}
+
 // measuredTask is a done task estimated at est minutes that took took minutes.
 func measuredTask(est int, took float64) *model.Task {
 	start := statsT0
