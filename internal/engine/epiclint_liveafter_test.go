@@ -184,7 +184,7 @@ func TestLintEpicGraph_LiveAfterOpensLaterThroughACondition(t *testing.T) {
 	g.Gates = map[string]model.EpicGate{"A": {Members: []string{"f", "rel"}, LiveHoldsOn: "rel"}}
 	found := findingsOf(t, LintEpicGraph(g, nil), EpicRuleLiveAfterOpensLater)
 	require.Len(t, found, 1, "%v", found)
-	assert.Contains(t, found[0].Message, `"rel"`)
+	assert.Contains(t, found[0].Message, `whose hold the gate member "rel" of milestone "A" carries`)
 
 	g = liveHoldsOnGraph()
 	g.Gates = map[string]model.EpicGate{"A": {Members: []string{"rel"}}}
@@ -290,6 +290,20 @@ func TestLintEpicGraph_LiveAfterOpensLaterThroughADependedCondition(t *testing.T
 	g.Epics[4].DependsOn = []model.EpicDep{{ID: "rel", Why: "w"}}
 	g.Epics[3].Done = &model.EpicDone{At: time.Now(), Evidence: "released"}
 	assert.Empty(t, findingsOf(t, LintEpicGraph(g, nil), EpicRuleLiveAfterOpensLater), "a done condition holds nothing")
+}
+
+// live_holds_on must name a condition: an absent epic and a work epic are
+// each a live-holds-on error naming the milestone.
+func TestLintEpicGraph_LiveHoldsOnNamesACondition(t *testing.T) {
+	for value, want := range map[string]string{"nope": "which names no epic", "f": "which is no condition"} {
+		g := liveHoldsOnGraph()
+		g.Gates["A"] = model.EpicGate{Members: []string{"f"}, LiveHoldsOn: value}
+		found := findingsOf(t, LintEpicGraph(g, nil), EpicRuleLiveHoldsOn)
+		require.Len(t, found, 1, value)
+		assert.Contains(t, found[0].Message, want, value)
+		assert.Equal(t, []string{"A"}, found[0].Names, value)
+	}
+	assert.Empty(t, findingsOf(t, LintEpicGraph(liveHoldsOnGraph(), nil), EpicRuleLiveHoldsOn))
 }
 
 // A condition already done enforces nothing it carries, so its holders are
