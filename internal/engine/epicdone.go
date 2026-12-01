@@ -13,6 +13,9 @@ import (
 type EpicDoneRefusedError struct {
 	ID     string
 	Reason string
+	// LiveHeld marks the refusal of a condition whose direct dependency a
+	// live_after target holds from going live.
+	LiveHeld bool
 }
 
 func (e *EpicDoneRefusedError) Error() string {
@@ -53,7 +56,7 @@ func RecordEpicDone(id, evidence, start string, at time.Time) func(*model.EpicGr
 				deps = append(deps, d.Names()...)
 			}
 			if held := liveHeldReason(g, deps, states); held != "" {
-				return &EpicDoneRefusedError{ID: id, Reason: held}
+				return &EpicDoneRefusedError{ID: id, Reason: held, LiveHeld: true}
 			}
 		}
 		e.Done = &model.EpicDone{At: at.UTC(), Evidence: evidence}

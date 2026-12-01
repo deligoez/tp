@@ -142,6 +142,9 @@ func gateMembersDone(g *model.EpicGraph, milestone string, states map[string]Epi
 type GateMetRefusedError struct {
 	Milestone string
 	Reason    string
+	// LiveHeld marks the refusal while a member a live_after target holds
+	// from going live is the only reason.
+	LiveHeld bool
 }
 
 func (e *GateMetRefusedError) Error() string {
@@ -174,7 +177,7 @@ func RecordGateMet(g *model.EpicGraph, milestone, evidence string, states map[st
 	}
 	// A member built but not yet allowed live holds the release.
 	if held := liveHeldReason(g, members, states); held != "" {
-		return &GateMetRefusedError{Milestone: milestone, Reason: held}
+		return &GateMetRefusedError{Milestone: milestone, Reason: held, LiveHeld: true}
 	}
 	gate.Met = &model.GateMet{At: at.UTC(), Evidence: evidence, Threshold: gate.Threshold}
 	g.Gates[milestone] = gate

@@ -291,6 +291,9 @@ func classifyEpicWriteError(err error, opts *epicWriteOpts) (code int, message, 
 		message, hint = epicRefusal(refused, opts)
 		return ExitValidation, message, hint
 	}
+	if epicLiveHeldRefusal(err) {
+		return ExitValidation, err.Error(), epicLiveHeldRefusedHint
+	}
 	for _, c := range []struct {
 		target any
 		code   int
@@ -313,6 +316,21 @@ func classifyEpicWriteError(err error, opts *epicWriteOpts) (code int, message, 
 		}
 	}
 	return ExitFile, err.Error(), epicGraphWriteHint
+}
+
+// epicLiveHeldRefusedHint answers a met or done record refused because an
+// epic is built but not yet allowed live.
+const epicLiveHeldRefusedHint = "record the live_after targets the message names done first (tp epic done <target> --evidence), or drop the hold with tp epic set <id> live_after=[] if the epic may go live without them"
+
+// epicLiveHeldRefusal reports whether err is a met or done refusal that a
+// live_after hold caused.
+func epicLiveHeldRefusal(err error) bool {
+	var done *engine.EpicDoneRefusedError
+	if errors.As(err, &done) {
+		return done.LiveHeld
+	}
+	var met *engine.GateMetRefusedError
+	return errors.As(err, &met) && met.LiveHeld
 }
 
 // epicConditionRefusedHint answers a write that would make a claimed or bound
