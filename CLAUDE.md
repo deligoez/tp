@@ -33,7 +33,7 @@ golangci-lint run
 # Round artifacts no recorded round owns (dry run; --apply removes)
 ./scripts/clean-emissions.sh
 
-# Stripped binary (production; keep it under 14MB)
+# Stripped binary (production; keep it under 20MB)
 go build -ldflags="-s -w" -o tp ./cmd/tp
 ```
 
