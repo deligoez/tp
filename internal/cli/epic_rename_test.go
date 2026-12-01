@@ -83,6 +83,61 @@ func TestEpicRename_AnUnreadableTaskFileStopsItFirst(t *testing.T) {
 	assert.NotContains(t, string(body), `"new"`)
 }
 
+// An apply payload with no rename row never reads the bound task files, so
+// one that cannot be read does not stop it.
+func TestEpicRename_ApplyWithoutARenameReadsNoTaskFile(t *testing.T) {
+	t.Parallel()
+	dir := renameProject(t)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "broken.tasks.json"), []byte("{"), 0o600))
+	payload := filepath.Join(t.TempDir(), "rows.ndjson")
+	require.NoError(t, os.WriteFile(payload, []byte(`{"op":"set","id":"later","field":"title","value":"Later on"}`+"\n"), 0o600))
+	_, stderr, code := runTP(t, dir, "epic", "apply", payload)
+	assert.Equal(t, 0, code, "stderr: %s", stderr)
+}
+
+// Renaming back within one payload leaves the binding as it was: the file is
+// neither rewritten nor reported.
+func TestEpicRename_ARoundTripRebindsNothing(t *testing.T) {
+	t.Parallel()
+	dir := renameProject(t)
+	matches, err := filepath.Glob(filepath.Join(dir, "*.tasks.json"))
+	require.NoError(t, err)
+	before, err := os.ReadFile(matches[0])
+	require.NoError(t, err)
+	payload := filepath.Join(t.TempDir(), "rows.ndjson")
+	require.NoError(t, os.WriteFile(payload, []byte(
+		`{"op":"rename","from":"old","to":"mid"}`+"\n"+`{"op":"rename","from":"mid","to":"old"}`+"\n"), 0o600))
+	stdout, stderr, code := runTP(t, dir, "epic", "apply", payload)
+	require.Equal(t, 0, code, "stderr: %s", stderr)
+	assert.Nil(t, decodeMap(t, stdout)["task_files"])
+	after, err := os.ReadFile(matches[0])
+	require.NoError(t, err)
+	assert.Equal(t, string(before), string(after))
+}
+
+// A bound file that cannot be written does not stop the others: each is
+// tried, and the refusal names every file left behind with the command that
+// rebinds it.
+func TestEpicRename_AFileThatCannotBeWrittenIsNamed(t *testing.T) {
+	t.Parallel()
+	dir := renameProject(t)
+	sub := filepath.Join(dir, "sub")
+	require.NoError(t, os.Mkdir(sub, 0o750))
+	matches, err := filepath.Glob(filepath.Join(dir, "*.tasks.json"))
+	require.NoError(t, err)
+	body, err := os.ReadFile(matches[0])
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(sub, "copy.tasks.json"), body, 0o600))
+	require.NoError(t, os.Chmod(sub, 0o555))
+	t.Cleanup(func() { _ = os.Chmod(sub, 0o750) })
+
+	_, stderr, code := runTP(t, dir, "epic", "rename", "old", "new")
+	assert.Equal(t, 3, code)
+	assert.Contains(t, stderr, "sub/")
+	assert.Contains(t, stderr, "--file")
+	assert.Equal(t, "new", taskFileEpic(t, dir), "the writable file is rebound")
+}
+
 // A rename rewrites a task file binding, an operator decision, so under
 // TP_UNATTENDED it exits 2 naming epic-binding.
 func TestEpicRename_IsAnOperatorDecisionUnderARun(t *testing.T) {
