@@ -106,26 +106,12 @@ type EpicMention struct {
 // the text fields of g that name id as a whole id: an occurrence not
 // directly preceded or followed by a letter or digit. It reads each epic's
 // title, description and acceptance and each depends_on and live_after why,
-// and each gate's threshold and purpose; never nil.
+// each gate's threshold and purpose, and each forbidden_edges rule's why
+// (named by its index); never nil.
 func EpicTextMentions(g *model.EpicGraph, id string) []EpicMention {
 	out := []EpicMention{}
 	for i := range g.Epics {
-		e := &g.Epics[i]
-		for _, f := range []struct{ name, text string }{{"title", e.Title}, {"description", e.Description}, {"acceptance", e.Acceptance}} {
-			if mentionsID(f.text, id) {
-				out = append(out, EpicMention{Epic: e.ID, Field: f.name})
-			}
-		}
-		for _, d := range e.DependsOn {
-			if mentionsID(d.Why, id) {
-				out = append(out, EpicMention{Epic: e.ID, Field: "depends_on.why", To: epicDepName(d)})
-			}
-		}
-		for _, l := range e.LiveAfter {
-			if mentionsID(l.Why, id) {
-				out = append(out, EpicMention{Epic: e.ID, Field: "live_after.why", To: l.ID})
-			}
-		}
+		out = append(out, epicTextMentions(&g.Epics[i], id)...)
 	}
 	for _, m := range trackedMilestones(g) {
 		gate := g.Gates[m]
@@ -133,6 +119,33 @@ func EpicTextMentions(g *model.EpicGraph, id string) []EpicMention {
 			if mentionsID(f.text, id) {
 				out = append(out, EpicMention{Milestone: m, Field: f.name})
 			}
+		}
+	}
+	for k := range g.ForbiddenEdges {
+		if mentionsID(g.ForbiddenEdges[k].Why, id) {
+			out = append(out, EpicMention{Field: fmt.Sprintf("forbidden_edges[%d].why", k)})
+		}
+	}
+	return out
+}
+
+// epicTextMentions is EpicTextMentions for one epic's own text: its title,
+// description and acceptance, then each depends_on and live_after why.
+func epicTextMentions(e *model.Epic, id string) []EpicMention {
+	var out []EpicMention
+	for _, f := range []struct{ name, text string }{{"title", e.Title}, {"description", e.Description}, {"acceptance", e.Acceptance}} {
+		if mentionsID(f.text, id) {
+			out = append(out, EpicMention{Epic: e.ID, Field: f.name})
+		}
+	}
+	for _, d := range e.DependsOn {
+		if mentionsID(d.Why, id) {
+			out = append(out, EpicMention{Epic: e.ID, Field: "depends_on.why", To: epicDepName(d)})
+		}
+	}
+	for _, l := range e.LiveAfter {
+		if mentionsID(l.Why, id) {
+			out = append(out, EpicMention{Epic: e.ID, Field: "live_after.why", To: l.ID})
 		}
 	}
 	return out

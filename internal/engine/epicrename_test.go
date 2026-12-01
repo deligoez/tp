@@ -121,8 +121,10 @@ func TestRenameEpic_Refusals(t *testing.T) {
 func TestEpicTextMentions(t *testing.T) {
 	g := renameGraph()
 	g.Epics[1].Description = "follows old closely; not bold"
+	g.ForbiddenEdges[1].Why = "nothing tagged t reaches old"
 	require.NoError(t, RenameEpic("old", "new")(g))
 	got := EpicTextMentions(g, "old")
+	assert.Contains(t, got, EpicMention{Field: "forbidden_edges[1].why"})
 	assert.Contains(t, got, EpicMention{Epic: "rel", Field: "acceptance"})
 	assert.Contains(t, got, EpicMention{Epic: "x", Field: "description"})
 	assert.Contains(t, got, EpicMention{Epic: "f", Field: "depends_on.why", To: "new"})
