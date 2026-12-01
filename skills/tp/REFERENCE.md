@@ -2903,7 +2903,8 @@ The read commands write nothing and list epics in graph order, every list `[]` w
   satisfied its epic leaves the other members' actionability.
 - **`not_actionable`** (v1.6.0): on every undone condition that is not actionable, every reason that
   holds, in this order: `milestone` (its milestone is not open), `dependencies` (a direct dependency
-  of its own is not done), `dependents` (no open milestone's gate holds it and no dependent that can
+  of its own is not done), `live_held` (v1.38.0: a direct dependency is done but a `live_after`
+  target of it is not, so `tp epic done` would refuse the condition), `dependents` (no open milestone's gate holds it and no dependent that can
   move waits on it and on conditions alone; v1.8.0: a dependent `deferrable` in its milestone's gate
   does not count), `deferrable` (v1.8.0: its own milestone's gate lists it `deferrable`). Absent on
   an actionable condition; a condition never carries `waiting_on`, which is a milestone's key.

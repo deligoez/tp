@@ -13,6 +13,10 @@ const (
 	NotActionableMilestone = "milestone"
 	// NotActionableDependencies: a direct dependency of its own is not done.
 	NotActionableDependencies = "dependencies"
+	// NotActionableLiveHeld: a direct dependency is done but held from going
+	// live by a live_after target not done, so tp epic done refuses the
+	// condition (spec/backlog/live-after.md).
+	NotActionableLiveHeld = "live_held"
 	// NotActionableDependents: no open milestone's gate holds it, something
 	// depends on it, and no dependent that can move, other than a deferrable
 	// member, waits on conditions alone.
@@ -113,6 +117,9 @@ func (a *actionability) reasons(c *model.Epic) []string {
 	if !epicDepsDone(c, a.states) {
 		out = append(out, NotActionableDependencies)
 	}
+	if a.dependencyLiveHeld(c) {
+		out = append(out, NotActionableLiveHeld)
+	}
 	if !a.gated[c.ID] && !a.unblocksADependent(c) {
 		out = append(out, NotActionableDependents)
 	}
@@ -120,6 +127,19 @@ func (a *actionability) reasons(c *model.Epic) []string {
 		out = append(out, NotActionableDeferrable)
 	}
 	return out
+}
+
+// dependencyLiveHeld reports whether a direct dependency of c is held from
+// going live, the case RecordEpicDone refuses.
+func (a *actionability) dependencyLiveHeld(c *model.Epic) bool {
+	for _, d := range c.DependsOn {
+		for _, id := range d.Names() {
+			if len(LiveHeldBy(a.g, id, a.states)) > 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // unblocksADependent reports whether nothing depends on c, or some epic
