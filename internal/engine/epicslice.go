@@ -331,8 +331,24 @@ func epicBlock(e *model.Epic) string {
 			b.WriteString("- " + epicDepName(d) + ": " + d.Why + "\n")
 		}
 	}
+	// What the epic goes live after holds its release, not its work; a
+	// reviewer reads it apart (spec/backlog/live-after.md).
+	if len(e.LiveAfter) > 0 {
+		b.WriteString(epicLiveAfterHeader + "\n")
+		for _, l := range e.LiveAfter {
+			b.WriteString("- " + l.ID + ": " + l.Why + "\n")
+		}
+	}
 	return b.String()
 }
+
+// epicLiveAfterHeader opens a block's live_after list; parseEpicBlock keys
+// each of its entries epicLiveAfterEdgePrefix plus the target, apart from
+// the depends_on edges.
+const (
+	epicLiveAfterHeader     = "live_after:"
+	epicLiveAfterEdgePrefix = "live after "
+)
 
 // epicDescriptionBlock renders a description below an epic's own block: a
 // description: line, then each line of the text indented two spaces, a blank

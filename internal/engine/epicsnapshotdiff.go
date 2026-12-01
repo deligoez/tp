@@ -182,13 +182,18 @@ func parseEpicBlock(block string) parsedEpicBlock {
 		p.fields["description"] = desc
 	}
 	inDeps := false
+	prefix := ""
 	last := func(s string) {}
 	for line := range strings.SplitSeq(strings.TrimSuffix(rest, "\n"), "\n") {
-		if line == "depends_on:" {
+		if line == "depends_on:" || line == epicLiveAfterHeader {
 			inDeps = true
+			if line == epicLiveAfterHeader {
+				prefix = epicLiveAfterEdgePrefix
+			}
 			continue
 		}
 		if to, why, ok := strings.Cut(strings.TrimPrefix(line, "- "), ": "); inDeps && ok && strings.HasPrefix(line, "- ") {
+			to = prefix + to
 			p.edges[to] = why
 			p.edgeOrder = append(p.edgeOrder, to)
 			last = func(s string) { p.edges[to] += "\n" + s }
