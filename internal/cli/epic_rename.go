@@ -2,8 +2,11 @@ package cli
 
 import (
 	"errors"
+	"fmt"
+	"maps"
 	"os"
 	"slices"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -108,15 +111,38 @@ func renameBoundIndex() map[string][]string {
 // at its final name, each under its own lock, keeping bound_at: the binding
 // is the same, only its name changed. It returns the files, sorted, as
 // taskFileLabel names them; with write false it only names them.
+// A file that cannot be rewritten does not stop the others: each is tried,
+// and then the refusal names every file left behind with the command that
+// rebinds it, exit 3 (4 when only a lock was held). An id renamed back to
+// itself rebinds nothing.
 func rebindRenamedFiles(bound map[string][]string, renames []epicRename, write bool) []string {
-	files := []string{}
-	for orig, final := range finalNames(renames) {
-		for _, path := range bound[orig] {
-			files = append(files, taskFileLabel(path))
-			if write {
-				rebindTaskFile(path, orig, final)
-			}
+	files, failed := []string{}, []string{}
+	code := ExitState
+	names := finalNames(renames)
+	for _, orig := range slices.Sorted(maps.Keys(names)) {
+		final := names[orig]
+		if final == orig {
+			continue
 		}
+		for _, path := range bound[orig] {
+			if !write {
+				files = append(files, taskFileLabel(path))
+				continue
+			}
+			if err := rebindTaskFile(path, orig, final); err != nil {
+				if !errors.As(err, new(*engine.LockTimeoutError)) {
+					code = ExitFile
+				}
+				failed = append(failed, fmt.Sprintf("tp set --epic %s --file %s (%v)", final, path, err))
+				continue
+			}
+			files = append(files, taskFileLabel(path))
+		}
+	}
+	if len(failed) > 0 {
+		output.Error(code, "the graph is renamed, but these task files still name the old id: "+strings.Join(failed, "; "),
+			"rebind each with the tp set --epic … --file … the message names")
+		os.Exit(code)
 	}
 	slices.Sort(files)
 	return files
@@ -124,8 +150,8 @@ func rebindRenamedFiles(bound map[string][]string, renames []epicRename, write b
 
 // rebindTaskFile rewrites path's epic from orig to final under its lock,
 // leaving a file that no longer names orig as it is.
-func rebindTaskFile(path, orig, final string) {
-	err := engine.WithFileLock(path, func() error {
+func rebindTaskFile(path, orig, final string) error {
+	return engine.WithFileLock(path, func() error {
 		tf, err := model.ReadTaskFile(path)
 		if err != nil {
 			return err
@@ -136,13 +162,4 @@ func rebindTaskFile(path, orig, final string) {
 		tf.Epic = final
 		return model.WriteTaskFile(path, tf)
 	})
-	if err != nil {
-		var lockErr *engine.LockTimeoutError
-		if errors.As(err, &lockErr) {
-			output.Error(ExitState, "the graph is renamed, but "+lockErr.Error(), "rebind the file by hand: tp set --epic "+final)
-			os.Exit(ExitState)
-		}
-		output.Error(ExitFile, "the graph is renamed, but "+err.Error(), "rebind the file by hand: tp set --epic "+final)
-		os.Exit(ExitFile)
-	}
 }
