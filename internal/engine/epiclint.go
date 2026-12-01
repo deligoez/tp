@@ -38,6 +38,10 @@ const (
 	// member reaches through plain edges: the gate cannot go green without
 	// it, so the deferral changes nothing.
 	EpicRuleDeferrableRequired = "deferrable-required"
+	// EpicRuleLiveAfterShape is the error on a live_after entry naming the
+	// epic itself, one of its depends_on targets, or a target named twice
+	// (spec/backlog/live-after.md).
+	EpicRuleLiveAfterShape = "live-after-shape"
 )
 
 // Tag and warning rules of the epic graph lint (spec/1.3.0.md §4).
@@ -147,6 +151,7 @@ func LintEpicGraph(g *model.EpicGraph, unknown []EpicGraphUnknownKey) []EpicLint
 	out = append(out, lintEpicDuplicates(g)...)
 	out = append(out, lintEpicUnknownKeys(unknown)...)
 	out = append(out, lintEpicMissingWhy(g)...)
+	out = append(out, lintEpicLiveAfterShape(g)...)
 	out = append(out, lintEpicMilestones(g)...)
 	out = append(out, lintEpicOpensAfter(g)...)
 	out = append(out, lintEpicGateMembers(g)...)
