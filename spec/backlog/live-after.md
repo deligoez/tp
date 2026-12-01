@@ -11,14 +11,18 @@ relation into the acceptance text hid it from tp.
 - It never blocks work. `tp epic ready`, `tp next`, the critical path, downstream counts, the
   actionable conditions and the plan map's layout read `depends_on` and do not read `live_after`.
   The holding epic can be claimed, built and recorded done as before.
-- An epic is *held* while a `live_after` target is not done. `tp epic status` lists each tracked
-  milestone's held epics, `{id, by}` with `by` the targets not done, and `tp epic export` carries the
-  field on each epic, so views of the plan can show it.
-- **The release is where it is enforced.** `tp epic gate <milestone>` reports a held member as red,
-  and `tp epic gate --met` is refused while a member is held, naming it and its targets, as it is
-  refused today while a member is not done. A milestone's met record is the release; a feature that
-  needs a text before it goes live therefore cannot ship without it. A held deferrable epic is
-  reported and does not block the met record, as a deferrable epic that is not done does not.
+- An epic is *live-held* while a `live_after` target is not done. `held` already names an epic
+  waiting on a condition, so the new reports say `live_held`: `tp epic status` lists each tracked
+  milestone's live-held epics as `live_held: [{id, by}]`, `by` the targets not done, and `tp epic
+  export` carries `live_held_by` on each epic and the field itself in `graph`. The dashboard's
+  drawer shows the list beside the dependencies.
+- **The release is where it is enforced.** `tp epic gate <milestone>` reports a live-held member as
+  red, and `tp epic gate --met` is refused while a member is live-held, naming it and its targets, as
+  it is refused while a member is not done. A milestone's met record is the release; a feature that
+  needs a text before it goes live therefore cannot ship without it. Because the gate is red, a
+  milestone that opens after this one stays closed too: what follows a release waits for the
+  release. A live-held deferrable epic does not hold the gate, as a deferrable epic that is not done
+  does not.
 - `tp epic done` on a **condition** is refused while an epic the condition depends on directly is
   held. A go-live condition that names the features it switches on cannot be recorded before their
   texts exist.
