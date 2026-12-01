@@ -35,6 +35,7 @@ type epicMilestoneReport struct {
 	Ready        []epicReadyItem   `json:"ready"`
 	Claimed      []epicClaimedEpic `json:"claimed"`
 	Blocked      []epicBlockedEpic `json:"blocked"`
+	LiveHeld     []epicLiveHeld    `json:"live_held"`
 	Operator     epicOperatorWait  `json:"operator"`
 	CriticalPath *epicPathReport   `json:"critical_path,omitempty"`
 	Throughput   *[]epicWeekRow    `json:"throughput,omitempty"`
@@ -223,6 +224,7 @@ func (p *epicPlan) milestone(m string) (epicMilestoneReport, error) {
 	}
 	rep.Counts, rep.ShareDone = p.counts(m)
 	rep.Claimed, rep.Blocked = p.claimedAndBlocked(m)
+	rep.LiveHeld = p.liveHeld(m)
 	if p.compact {
 		return rep, nil
 	}
@@ -239,6 +241,28 @@ func (p *epicPlan) milestone(m string) (epicMilestoneReport, error) {
 	}
 	rep.Throughput, rep.Rollup = &weeks, &rollup
 	return rep, nil
+}
+
+// epicLiveHeld is an epic of the milestone that a live_after target not done
+// holds from going live; By names those targets (spec/backlog/live-after.md).
+type epicLiveHeld struct {
+	ID string   `json:"id"`
+	By []string `json:"by"`
+}
+
+// liveHeld lists m's epics held from going live, in graph order; never nil.
+func (p *epicPlan) liveHeld(m string) []epicLiveHeld {
+	out := []epicLiveHeld{}
+	for i := range p.g.Epics {
+		e := &p.g.Epics[i]
+		if e.Milestone != m {
+			continue
+		}
+		if by := engine.LiveHeldBy(p.g, e.ID, p.states); len(by) > 0 {
+			out = append(out, epicLiveHeld{ID: e.ID, By: by})
+		}
+	}
+	return out
 }
 
 // epicCountConditionsDone is the counts key of m's done conditions, reported
