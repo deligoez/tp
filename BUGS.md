@@ -6,13 +6,6 @@ backlog sidecars (`spec/backlog/ARCHIVE.md` gives the sha to read them at). Fix 
 from the repro, watch it fail, fix, gate, review the diff, commit, **delete the line**. A defect whose
 fix needs a design choice leaves this file for a decision note.
 
-## Needs an operator decision
-
-- **The stripped binary is over CLAUDE.md's 14MB.** `go build -ldflags="-s -w" -o tp ./cmd/tp`
-  gives 14,783,954 bytes at v1.38.0 and 14,801,074 at v1.39.0, so the limit was crossed before
-  1.39.0. Either the limit moves, or something leaves the binary (the dashboard's vendored deck.gl
-  under `internal/dashboard/page/vendor/` is the largest embedded asset to measure first).
-
 ## Fix track
 
 - **`TestRoleWriteHookStaysCheapOnADeepMissingPath` (`internal/cli/role_write_symlink_test.go`)
