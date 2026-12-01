@@ -32,8 +32,15 @@ func lintEpicDeferrableRequired(g *model.EpicGraph) []EpicLintFinding {
 		req := requiredSet(members, adj, undone)
 		seen := map[string]bool{}
 		for _, d := range deferrable {
+			if seen[d] || slices.Contains(members, d) {
+				continue
+			}
 			p, ok := req.paths[d]
-			if !ok || seen[d] || slices.Contains(members, d) {
+			if !ok {
+				if f, held := deferrableLiveAfterFinding(g, m, d, members, undone); held {
+					seen[d] = true
+					out = append(out, f)
+				}
 				continue
 			}
 			seen[d] = true
@@ -46,6 +53,30 @@ func lintEpicDeferrableRequired(g *model.EpicGraph) []EpicLintFinding {
 		}
 	}
 	return out
+}
+
+// deferrableLiveAfterFinding is the deferrable-required warning for an
+// undone deferrable d of milestone m's gate that no member reaches through
+// plain edges but a member goes live after (spec/backlog/live-after.md): the
+// member stays red until d is done. It names the first such member, in gate
+// order.
+func deferrableLiveAfterFinding(g *model.EpicGraph, m, d string, members []string, undone func(string) bool) (EpicLintFinding, bool) {
+	if !undone(d) {
+		return EpicLintFinding{}, false
+	}
+	byID := epicsByID(g)
+	for _, id := range members {
+		e := byID[id]
+		if e == nil || !slices.ContainsFunc(e.LiveAfter, func(l model.EpicLiveEdge) bool { return l.ID == d }) {
+			continue
+		}
+		f := epicWarning(EpicRuleDeferrableRequired, fmt.Sprintf(
+			"deferrable %s of the gate of %q is required by %s, which goes live after it, so the gate cannot go green without it",
+			d, m, id), d, id)
+		f.Names = []string{m}
+		return f, true
+	}
+	return EpicLintFinding{}, false
 }
 
 // memberPath is the first gate member reaching an epic and its path.
