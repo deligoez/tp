@@ -46,16 +46,13 @@ func RecordEpicDone(id, evidence, start string, at time.Time) func(*model.EpicGr
 		}
 		if e.Condition {
 			// A condition that switches epics on waits until none of its
-			// direct dependencies is held from going live.
+			// direct dependencies, nor of the members of a gate that hands
+			// it its live holds, is held from going live.
 			states, err := DeriveEpicStates(g, bound)
 			if err != nil {
 				return err
 			}
-			var deps []string
-			for _, d := range e.DependsOn {
-				deps = append(deps, d.Names()...)
-			}
-			if held := liveHeldReason(g, deps, states); held != "" {
+			if held := liveHeldReason(g, conditionLiveHolders(g, e), states); held != "" {
 				return &EpicDoneRefusedError{ID: id, Reason: held, LiveHeld: true}
 			}
 		}

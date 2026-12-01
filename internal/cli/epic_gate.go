@@ -23,10 +23,12 @@ type epicGateResult struct {
 	Threshold        string           `json:"threshold,omitempty"`
 	Met              *model.GateMet   `json:"met,omitempty"`
 	ThresholdChanged bool             `json:"threshold_changed,omitempty"`
+	LiveHoldsOn      string           `json:"live_holds_on,omitempty"`
 }
 
-// epicGateMember is one member of the gate: green when it is done and no
-// live_after target holds it from going live; LiveHeldBy names those targets.
+// epicGateMember is one member of the gate: green when it is done and, unless
+// the gate hands its live holds to a condition (live_holds_on), no live_after
+// target holds it from going live; LiveHeldBy names those targets either way.
 type epicGateMember struct {
 	ID         string   `json:"id"`
 	State      string   `json:"state"`
@@ -154,17 +156,19 @@ func epicGateReport(g *model.EpicGraph, m string, states map[string]engine.EpicS
 	gate := g.Gates[m]
 	members, deferrable := engine.GateMembers(g, m)
 	result := epicGateResult{
-		Milestone:  m,
-		Members:    make([]epicGateMember, 0, len(members)),
-		Deferrable: make([]epicGateEpic, 0, len(deferrable)),
-		Threshold:  gate.Threshold,
-		Met:        gate.Met,
+		Milestone:   m,
+		Members:     make([]epicGateMember, 0, len(members)),
+		Deferrable:  make([]epicGateEpic, 0, len(deferrable)),
+		Threshold:   gate.Threshold,
+		Met:         gate.Met,
+		LiveHoldsOn: gate.LiveHoldsOn,
 	}
+	holds := engine.GateHoldsLive(g, m)
 	for _, id := range members {
 		status := states[id].Status
 		held := engine.LiveHeldBy(g, id, states)
 		state := "red"
-		if status == engine.EpicStatusDone && len(held) == 0 {
+		if status == engine.EpicStatusDone && (!holds || len(held) == 0) {
 			state = "green"
 		}
 		result.Members = append(result.Members, epicGateMember{ID: id, State: state, Status: status, LiveHeldBy: held})

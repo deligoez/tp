@@ -126,7 +126,8 @@ func GateGreen(g *model.EpicGraph, milestone string, states map[string]EpicState
 }
 
 // gateMembersDone reports whether every member of milestone's gate is done
-// and none is held from going live by a live_after target not done.
+// and, unless the gate hands its live holds to a condition (GateHoldsLive),
+// none is held from going live by a live_after target not done.
 func gateMembersDone(g *model.EpicGraph, milestone string, states map[string]EpicState) bool {
 	members, _ := GateMembers(g, milestone)
 	for _, id := range members {
@@ -134,7 +135,7 @@ func gateMembersDone(g *model.EpicGraph, milestone string, states map[string]Epi
 			return false
 		}
 	}
-	return liveHeldReason(g, members, states) == ""
+	return gateLiveHeldReason(g, milestone, members, states) == ""
 }
 
 // GateMetRefusedError reports a met record refused on a milestone's gate
@@ -176,7 +177,7 @@ func RecordGateMet(g *model.EpicGraph, milestone, evidence string, states map[st
 		return &GateMetRefusedError{Milestone: milestone, Reason: "members not done: " + strings.Join(notDone, ", ")}
 	}
 	// A member built but not yet allowed live holds the release.
-	if held := liveHeldReason(g, members, states); held != "" {
+	if held := gateLiveHeldReason(g, milestone, members, states); held != "" {
 		return &GateMetRefusedError{Milestone: milestone, Reason: held, LiveHeld: true}
 	}
 	gate.Met = &model.GateMet{At: at.UTC(), Evidence: evidence, Threshold: gate.Threshold}

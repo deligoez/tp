@@ -71,7 +71,7 @@ func gateMembersCount(g *model.EpicGraph, milestone string, states map[string]Ep
 		members++
 		// A member counts once it is green: done, and not held from going
 		// live by a live_after target (spec/backlog/live-after.md).
-		if states[id].Status == EpicStatusDone && len(LiveHeldBy(g, id, states)) == 0 {
+		if states[id].Status == EpicStatusDone && (!GateHoldsLive(g, milestone) || len(LiveHeldBy(g, id, states)) == 0) {
 			done++
 		}
 	}
