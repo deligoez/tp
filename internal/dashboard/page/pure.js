@@ -303,6 +303,9 @@
       [t("ms.field.purpose"), String((gate || {}).purpose || "").trim() || t("ms.noPurpose")],
       [t("ms.field.described"), t("ms.described", { done: dc.described, n: dc.all })],
     ];
+    // A gate that hands its members' live holds to a condition says which
+    // (spec/backlog/live-holds-on.md): its colour reads built, not live.
+    if ((gate || {}).live_holds_on) fields.splice(1, 0, [t("ms.field.liveHolds"), t("ms.liveHoldsOn", { id: gate.live_holds_on })]);
     return "<h3>" + escText(m.milestone) + "</h3><dl>" + fields.map(([k, v]) => "<dt>" + escText(k) + "</dt><dd>" + escText(v) + "</dd>").join("") + "</dl>";
   };
 

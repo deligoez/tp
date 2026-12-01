@@ -101,6 +101,8 @@
   "ms.field.threshold": "Threshold",
   "ms.field.purpose": "Purpose",
   "ms.field.described": "Described",
+  "ms.field.liveHolds": "Going live",
+  "ms.liveHoldsOn": "the gate counts built work; condition {id} waits until its members may go live",
   "wait.noMilestone": "no milestone",
   "wait.blockersIn": "Blockers in {name}",
   "wait.showAll": "Show all {n} blockers in {name}",

@@ -101,6 +101,8 @@
   "ms.field.threshold": "Eşik",
   "ms.field.purpose": "Amaç",
   "ms.field.described": "Açıklama",
+  "ms.field.liveHolds": "Yayın",
+  "ms.liveHoldsOn": "kapı bitmiş işi sayar; üyeleri yayına çıkabilene dek {id} koşulu bekler",
   "wait.noMilestone": "milestone yok",
   "wait.blockersIn": "Engeller: {name}",
   "wait.showAll": "{name}: {n} engelin tümünü göster",
