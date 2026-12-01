@@ -46,7 +46,7 @@ func TestEpicRemove_AGroupMemberIsADependencyNeedingForce(t *testing.T) {
 	before := readEpicGraphFile(t, dir)
 	_, stderr, code := runTP(t, dir, "epic", "remove", "x")
 	require.Equal(t, 1, code, "stderr: %s", stderr)
-	assert.Contains(t, stderr, `epics w depend on \"x\"`)
+	assert.Contains(t, stderr, `epics w depend on or go live after \"x\"`)
 	assert.Equal(t, before, readEpicGraphFile(t, dir))
 }
 
