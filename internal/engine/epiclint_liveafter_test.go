@@ -272,3 +272,38 @@ func TestEpicBlock_LiveAfter(t *testing.T) {
 	assert.Equal(t, "f builds on b", p.edges["b"])
 	assert.Equal(t, "f goes live with t's text", p.edges["live after t"])
 }
+
+// A gate waits on the holds a condition carries when a member depends on that
+// condition, however far down: the member cannot be done before it.
+func TestLintEpicGraph_LiveAfterOpensLaterThroughADependedCondition(t *testing.T) {
+	g := liveHoldsOnGraph()
+	n := dependsOn("n", "A", "rel")
+	g.Epics = append(g.Epics, n)
+	g.Gates = map[string]model.EpicGate{"A": {Members: []string{"f", "n"}, LiveHoldsOn: "rel"}}
+	found := findingsOf(t, LintEpicGraph(g, nil), EpicRuleLiveAfterOpensLater)
+	require.Len(t, found, 1, "%v", found)
+	assert.Contains(t, found[0].Message, `"rel"`)
+}
+
+// A condition already done enforces nothing it carries, so its holders are
+// unenforced.
+func TestLintEpicGraph_LiveAfterUnenforcedByADoneCondition(t *testing.T) {
+	g := liveHoldsOnGraph()
+	g.Epics[3].Done = &model.EpicDone{At: time.Now(), Evidence: "released"}
+	found := findingsOf(t, LintEpicGraph(g, nil), EpicRuleLiveAfterUnenforced)
+	require.Len(t, found, 1, "%v", found)
+	assert.Equal(t, []string{"f"}, found[0].Epics)
+}
+
+// The condition's done refusal names the gate that hands it the hold.
+func TestRecordEpicDone_NamesTheGateThatHandsTheHold(t *testing.T) {
+	g := liveHoldsOnGraph()
+	g.Epics[1].Done = &model.EpicDone{At: time.Now(), Evidence: "built"}
+	g.Epics[0].Done = &model.EpicDone{At: time.Now(), Evidence: "built"}
+	err := RecordEpicDone("rel", "release", t.TempDir(), time.Now())(g)
+	var refused *EpicDoneRefusedError
+	require.ErrorAs(t, err, &refused)
+	assert.True(t, refused.LiveHeld)
+	assert.Contains(t, refused.Error(), `gate "A" hands it`)
+	assert.Contains(t, refused.Error(), `"f" goes live after "t"`)
+}
