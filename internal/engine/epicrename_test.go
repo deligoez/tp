@@ -107,6 +107,7 @@ func TestRenameEpic_Refusals(t *testing.T) {
 	var refused *EpicRenameRefusedError
 	require.ErrorAs(t, RenameEpic("old", "f")(g), &refused)
 	assert.Contains(t, refused.Error(), `"f"`)
+	require.ErrorAs(t, RenameEpic("f", "old")(g), &refused, "the first epic's id is taken too")
 
 	for _, to := range []string{"", "  ", "old"} {
 		err := RenameEpic("old", to)(g)
@@ -131,4 +132,6 @@ func TestEpicTextMentions(t *testing.T) {
 	assert.Contains(t, got, EpicMention{Epic: "f", Field: "live_after.why", To: "new"})
 	assert.Contains(t, got, EpicMention{Milestone: "A", Field: "threshold"})
 	assert.NotContains(t, got, EpicMention{Epic: "new", Field: "title"}, "Old with a capital is another word")
+	assert.Empty(t, EpicTextMentions(&model.EpicGraph{Epics: []model.Epic{{ID: "a", Title: "bold"}}}, "old"), "inside a word is no mention")
+	assert.Len(t, EpicTextMentions(&model.EpicGraph{Epics: []model.Epic{{ID: "a", Title: "old"}}}, "old"), 1, "the whole text is a mention")
 }
