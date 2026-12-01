@@ -385,6 +385,8 @@
   "drawer.specs": "Specs bound to it",
   "drawer.dependsOn": "Depends on",
   "drawer.liveAfter": "Goes live after",
+  "drawer.waitsLive": "Waiting to go live",
+  "drawer.waitsLiveOn": "goes live after",
   "drawer.dependedOnBy": "Depended on by",
   "drawer.nothing": "Nothing.",
   "drawer.more": "{n} more",

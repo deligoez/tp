@@ -1510,6 +1510,9 @@
     // What must be done before the epic goes live, though not before it is
     // built (spec/backlog/live-after.md): drawn only when the epic has any.
     const live = (ge.live_after || []).map((d) => row([d.id], epicLink(d.id) + (isDone(d.id) ? " " + doneMark : "") + why(d.why)));
+    // What a condition still waits on to go live: its own dependencies' and,
+    // through live_holds_on, a gate's members' holds (spec/backlog/live-holds-on.md).
+    const liveHeld = e.condition ? tpPure.conditionLiveHeld(g.graph || {}, g.epics || [], id) : [];
     const needs = [...new Set(mapView.dependents[id] || [])].map((y) => {
       const d = (mapView.deps[y] || []).find((x) => x.id === id) || {};
       return row([y], epicLink(y) + (isDone(y) ? " " + doneMark : "") + groupHTML(d.group) + why(d.why));
@@ -1546,6 +1549,7 @@
       ((e.files || []).length ? "<div><h4>" + esc(t("drawer.specs")) + '</h4><ul class="elist">' + e.files.map(fileLine).join("") + "</ul></div>" : "") +
       "<div><h4>" + esc(t("drawer.dependsOn")) + "</h4>" + rows("deps", deps) + "</div>" +
       (live.length ? "<div><h4>" + esc(t("drawer.liveAfter")) + "</h4>" + rows("live", live) + "</div>" : "") +
+      (liveHeld.length ? "<div><h4>" + esc(t("drawer.waitsLive")) + "</h4>" + rows("waitslive", liveHeld.map((h) => "<li>" + epicLink(h.id) + ' <span class="muted">' + esc(t("drawer.waitsLiveOn")) + "</span> " + h.by.map(epicLink).join(", ") + "</li>")) + "</div>" : "") +
       "<div><h4>" + esc(t("drawer.dependedOnBy")) + "</h4>" + rows("needs", needs) + "</div>" +
       fold("history", "<summary><h4>" + esc(t("drawer.history")) + "</h4></summary>" + info("ehistory", t("drawer.history")) + epicHistoryHTML(id)) + "</div>";
   }

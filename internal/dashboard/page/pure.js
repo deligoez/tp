@@ -309,6 +309,26 @@
     return "<h3>" + escText(m.milestone) + "</h3><dl>" + fields.map(([k, v]) => "<dt>" + escText(k) + "</dt><dd>" + escText(v) + "</dd>").join("") + "</dl>";
   };
 
+  // conditionLiveHeld lists what condition id waits on to go live, as tp epic
+  // done reads it (spec/backlog/live-holds-on.md): its direct dependencies,
+  // then the effective members of each gate naming it in live_holds_on, in
+  // tracked milestone order, deferrable members left out and an empty member
+  // list read as the milestone's non-condition epics. Only those with a
+  // live_held_by come back, each {id, by} once; [] for none.
+  P.conditionLiveHeld = function (graph, epics, id) {
+    const byId = new Map(epics.map((e) => [e.id, e]));
+    const c = (graph.epics || []).find((e) => e.id === id) || {};
+    const ids = [];
+    (c.depends_on || []).forEach((d) => ids.push(...(d.any_of || [d.id])));
+    (graph.milestones || []).flat().forEach((m) => {
+      const gate = (graph.gates || {})[m] || {};
+      if (gate.live_holds_on !== id) return;
+      const members = (gate.members || []).length ? gate.members : epics.filter((e) => e.milestone === m && !e.condition).map((e) => e.id);
+      ids.push(...members.filter((x) => !(gate.deferrable || []).includes(x)));
+    });
+    return [...new Set(ids)].map((x) => ({ id: x, by: (byId.get(x) || {}).live_held_by || [] })).filter((h) => h.by.length);
+  };
+
   // balancedColumns is the column count for n cards of at least minCard px
   // in a row width px wide, gap px apart: the fewest rows the width allows,
   // then the fewest columns that keep that many rows, so the rows come out

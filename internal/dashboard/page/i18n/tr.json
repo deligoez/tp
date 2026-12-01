@@ -385,6 +385,8 @@
   "drawer.specs": "Bağlı spec'ler",
   "drawer.dependsOn": "Bağımlı olduğu",
   "drawer.liveAfter": "Yayına çıkmadan önce gereken",
+  "drawer.waitsLive": "Yayına çıkmayı bekleyen",
+  "drawer.waitsLiveOn": "bekliyor:",
   "drawer.dependedOnBy": "Onu bekleyenler",
   "drawer.nothing": "Yok.",
   "drawer.more": "{n} tane daha",
