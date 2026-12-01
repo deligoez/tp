@@ -109,6 +109,28 @@ func TestLintEpicGraph_DeferrableLiveAfterTargetIsRequired(t *testing.T) {
 	assert.Contains(t, found[0].Message, "goes live after it")
 }
 
+// A gate's scope pulls in what its members go live after, a done member's
+// too, since the gate stays red until the target is done; the fingerprint
+// moves with the edge.
+func TestMilestoneScope_TakesAMembersLiveAfterTarget(t *testing.T) {
+	g := liveAfterGraph(model.EpicLiveEdge{ID: "t", Why: "f goes live with t's text"})
+	g.Gates = map[string]model.EpicGate{"A": {Members: []string{"f"}}}
+	g.Epics[1].Done = &model.EpicDone{At: time.Now(), Evidence: "built"}
+	states, err := DeriveEpicStates(g, nil)
+	require.NoError(t, err)
+	var ids []string
+	for _, m := range MilestoneScope(g, states, nil, "A").Closure {
+		for _, e := range m.Epics {
+			ids = append(ids, e.ID)
+		}
+	}
+	assert.Contains(t, ids, "t")
+
+	with := gateScopeFingerprint(g, "A", epicsByID(g))
+	g.Epics[1].LiveAfter = nil
+	assert.NotEqual(t, with, gateScopeFingerprint(g, "A", epicsByID(g)))
+}
+
 // The markdown export lists what an epic goes live after in its depends-on
 // cell, after the edges and marked apart.
 func TestEpicGraphMarkdown_LiveAfter(t *testing.T) {
