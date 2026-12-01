@@ -160,6 +160,99 @@ func TestLintEpicGraph_LiveAfterOpensLaterFirstEpic(t *testing.T) {
 	require.Len(t, findingsOf(t, LintEpicGraph(g, nil), EpicRuleLiveAfterOpensLater), 1)
 }
 
+// liveHoldsOnGraph is liveAfterGraph on track [A, B] with t moved to B and a
+// release condition rel in A that A's gate hands its live holds to.
+func liveHoldsOnGraph() *model.EpicGraph {
+	g := liveAfterGraph(model.EpicLiveEdge{ID: "t", Why: "f goes live with t's text"})
+	g.Milestones = [][]string{{"A", "B"}}
+	g.Epics[2].Milestone = "B"
+	rel := dependsOn("rel", "A")
+	rel.Condition, rel.Acceptance = true, "the operator releases"
+	g.Epics = append(g.Epics, rel)
+	g.Gates = map[string]model.EpicGate{"A": {Members: []string{"f"}, LiveHoldsOn: "rel"}}
+	return g
+}
+
+// A gate that hands its live holds to a condition does not wait on them, so a
+// target opening after it is no deadlock; once that condition is itself a
+// member of the gate it is again, and so is a gate member condition whose
+// direct dependency goes live after a later milestone.
+func TestLintEpicGraph_LiveAfterOpensLaterThroughACondition(t *testing.T) {
+	g := liveHoldsOnGraph()
+	assert.Empty(t, findingsOf(t, LintEpicGraph(g, nil), EpicRuleLiveAfterOpensLater), "the gate does not wait")
+
+	g.Gates = map[string]model.EpicGate{"A": {Members: []string{"f", "rel"}, LiveHoldsOn: "rel"}}
+	found := findingsOf(t, LintEpicGraph(g, nil), EpicRuleLiveAfterOpensLater)
+	require.Len(t, found, 1, "%v", found)
+	assert.Contains(t, found[0].Message, `"rel"`)
+
+	g = liveHoldsOnGraph()
+	g.Gates = map[string]model.EpicGate{"A": {Members: []string{"rel"}}}
+	g.Epics[3].DependsOn = []model.EpicDep{{ID: "f", Why: "rel switches f on"}}
+	require.Len(t, findingsOf(t, LintEpicGraph(g, nil), EpicRuleLiveAfterOpensLater), 1, "a dependency's hold reaches the gate through rel")
+}
+
+// The gate's scope leaves out what its members go live after once it hands
+// the holds to a condition, and takes them again through that condition when
+// the condition is in the closure.
+func TestMilestoneScope_LiveHoldsOn(t *testing.T) {
+	g := liveHoldsOnGraph()
+	g.Epics[2].Milestone = "A"
+	closure := func() []string {
+		states, err := DeriveEpicStates(g, nil)
+		require.NoError(t, err)
+		var ids []string
+		for _, m := range MilestoneScope(g, states, nil, "A").Closure {
+			for _, e := range m.Epics {
+				ids = append(ids, e.ID)
+			}
+		}
+		return ids
+	}
+	assert.NotContains(t, closure(), "t")
+	g.Gates = map[string]model.EpicGate{"A": {Members: []string{"f", "rel"}, LiveHoldsOn: "rel"}}
+	assert.Contains(t, closure(), "t")
+}
+
+// A live_after nothing enforces (no gate that holds it, no condition that
+// carries it) is a warning: the hold would be read nowhere.
+func TestLintEpicGraph_LiveAfterUnenforced(t *testing.T) {
+	g := liveHoldsOnGraph()
+	assert.Empty(t, findingsOf(t, LintEpicGraph(g, nil), EpicRuleLiveAfterUnenforced), "rel carries it")
+	g.Gates = map[string]model.EpicGate{"A": {Members: []string{"b"}}}
+	found := findingsOf(t, LintEpicGraph(g, nil), EpicRuleLiveAfterUnenforced)
+	require.Len(t, found, 1, "%v", found)
+	assert.Equal(t, EpicSeverityWarning, found[0].Severity)
+	assert.Equal(t, []string{"f"}, found[0].Epics)
+}
+
+// A gate that hands its live holds to a condition does not need its members'
+// targets, so deferring one is no deferrable-required finding.
+func TestLintEpicGraph_DeferrableLiveAfterTargetUnderLiveHoldsOn(t *testing.T) {
+	g := liveHoldsOnGraph()
+	g.Epics[2].Milestone = "A"
+	g.Gates = map[string]model.EpicGate{"A": {Members: []string{"f"}, Deferrable: []string{"t"}, LiveHoldsOn: "rel"}}
+	assert.Empty(t, findingsOf(t, LintEpicGraph(g, nil), EpicRuleDeferrableRequired))
+}
+
+// A live_after target is never moot, whoever carries the hold.
+func TestMootEpics_ALiveAfterTargetIsNeverMoot(t *testing.T) {
+	g := liveHoldsOnGraph()
+	g.Epics[2].Milestone = "A"
+	y := dependsOn("y", "A", "t")
+	z := dependsOn("z", "A")
+	z.Done = &model.EpicDone{At: time.Now(), Evidence: "done"}
+	x := dependsOn("x", "A")
+	x.DependsOn = []model.EpicDep{{AnyOf: []string{"y", "z"}, Why: "either"}}
+	g.Epics = append(g.Epics, y, z, x)
+	g.Gates = map[string]model.EpicGate{"A": {Members: []string{"f", "x"}, LiveHoldsOn: "rel"}}
+	states, err := DeriveEpicStates(g, nil)
+	require.NoError(t, err)
+	moot := MootEpics(g, states)
+	assert.True(t, moot["y"])
+	assert.False(t, moot["t"])
+}
+
 // The markdown export lists what an epic goes live after in its depends-on
 // cell, after the edges and marked apart.
 func TestEpicGraphMarkdown_LiveAfter(t *testing.T) {
