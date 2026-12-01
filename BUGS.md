@@ -6,16 +6,6 @@ backlog sidecars (`spec/backlog/ARCHIVE.md` gives the sha to read them at). Fix 
 from the repro, watch it fail, fix, gate, review the diff, commit, **delete the line**. A defect whose
 fix needs a design choice leaves this file for a decision note.
 
-## Fix track
-
-- **`TestRoleWriteHookStaysCheapOnADeepMissingPath` (`internal/cli/role_write_symlink_test.go`)
-  fails under load.** Its deep/shallow ratio of the fastest of three runs is still a timing
-  assertion. It failed once in the 1.38.0 mutation run's baseline coverage step, which runs every
-  test per mutant and exited 3, and passed on the rerun. Reproduce: run
-  `TP_MUT_PKGS="internal/engine internal/cli" ./scripts/mutation.sh` and watch its baseline step.
-  The fix should assert the bound itself (the number of `dirname` steps the hook takes) instead of a
-  wall-clock ratio.
-
 ## Decided elsewhere, not a fix
 
 - **An auto-detected file list beyond 10 is cut per code role, and an inline spec excerpt stops at
