@@ -23,7 +23,7 @@ func (e *EpicRemoveRefusedError) Error() string {
 		return fmt.Sprintf("epic %q provides tag_checks %s; repoint or drop them with tp epic set tag_checks=<json> first",
 			e.ID, strings.Join(e.TagChecks, ", "))
 	}
-	return fmt.Sprintf("epics %s depend on %q; --force also drops those edges and drops or narrows those any-of groups", strings.Join(e.Dependents, ", "), e.ID)
+	return fmt.Sprintf("epics %s depend on or go live after %q; --force also drops those edges and drops or narrows those any-of groups", strings.Join(e.Dependents, ", "), e.ID)
 }
 
 // RemoveEpic returns the mutation that removes epic id from the graph. Without
@@ -71,6 +71,10 @@ func removeEpicAt(g *model.EpicGraph, i int, dropEdges bool) {
 	for j := range g.Epics {
 		if e := &g.Epics[j]; dropEdges {
 			e.DependsOn = dropEpicFromDeps(e.DependsOn, id, done)
+			e.LiveAfter = slices.DeleteFunc(e.LiveAfter, func(l model.EpicLiveEdge) bool { return l.ID == id })
+			if len(e.LiveAfter) == 0 {
+				e.LiveAfter = nil
+			}
 		}
 	}
 	for name, gate := range g.Gates {
@@ -151,7 +155,9 @@ func dropImpliedDeps(deps []model.EpicDep, narrowed []bool) []model.EpicDep {
 func epicDependents(g *model.EpicGraph, id string) []string {
 	var out []string
 	for i := range g.Epics {
-		if slices.ContainsFunc(g.Epics[i].DependsOn, func(d model.EpicDep) bool { return slices.Contains(d.Names(), id) }) {
+		e := &g.Epics[i]
+		if slices.ContainsFunc(e.DependsOn, func(d model.EpicDep) bool { return slices.Contains(d.Names(), id) }) ||
+			slices.ContainsFunc(e.LiveAfter, func(l model.EpicLiveEdge) bool { return l.ID == id }) {
 			out = append(out, g.Epics[i].ID)
 		}
 	}
