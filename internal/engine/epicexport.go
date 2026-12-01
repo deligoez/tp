@@ -59,6 +59,10 @@ func writeMilestoneTable(b *strings.Builder, name string, epics []model.Epic, ow
 		for _, d := range e.DependsOn {
 			deps = append(deps, epicDepName(d)+": "+d.Why)
 		}
+		// A release hold shares the cell, marked apart from the edges.
+		for _, l := range e.LiveAfter {
+			deps = append(deps, epicLiveAfterEdgePrefix+l.ID+": "+l.Why)
+		}
 		cells := []string{e.ID, e.Title, strings.Join(e.Tags, ", ")}
 		if owners {
 			cells = append(cells, strings.Join(e.Owner, ", "))
