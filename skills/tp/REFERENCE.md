@@ -2358,6 +2358,15 @@ changed, in the new graph's track order and then milestones only the old graph l
 the old order, `gained` in the new; `[]` when none moved. A milestone the write adds is not
 listed, so a first write of `milestones`, or an import into a project without a graph, prints `[]`.
 
+**Operator-timed start: depend on a condition.** An epic that must not start until the operator says
+so, though nothing in the work holds it back (work meant to begin one lead time before a date only
+the operator knows), takes a plain `depends_on` edge to a condition epic whose `why` says what the
+operator is waiting for. The epic stays out of `tp epic ready` until `tp epic done <condition>
+--evidence "…"` records the decision; while the condition is `actionable` it is listed in
+`operator.conditions`, so the decision waits where the operator looks. One condition can time several epics. There is no separate start
+field: the condition is the decision, its done record is when and why it was taken, and every
+reader of the graph already treats it as a dependency.
+
 **Any-of groups** (v1.7.0). `{"any_of": ["A", "B"], "why": "…"}` is stored with no `id`. A group's
 identity is its member set, in any order. `tp epic link <from> --any-of <csv> <why>` adds a group, or replaces the `why` of the
 group with that member set (`action: replaced`); a different set is a new group, the members stored
