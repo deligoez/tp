@@ -42,6 +42,9 @@ const (
 	// epic itself, one of its depends_on targets, or a target named twice
 	// (spec/backlog/live-after.md).
 	EpicRuleLiveAfterShape = "live-after-shape"
+	// EpicRuleLiveAfterOpensLater is the error on a gate member whose
+	// live_after target is in a milestone opening after that gate.
+	EpicRuleLiveAfterOpensLater = "live-after-opens-later"
 )
 
 // Tag and warning rules of the epic graph lint (spec/1.3.0.md §4).
@@ -152,6 +155,7 @@ func LintEpicGraph(g *model.EpicGraph, unknown []EpicGraphUnknownKey) []EpicLint
 	out = append(out, lintEpicUnknownKeys(unknown)...)
 	out = append(out, lintEpicMissingWhy(g)...)
 	out = append(out, lintEpicLiveAfterShape(g)...)
+	out = append(out, lintEpicLiveAfterOpensLater(g)...)
 	out = append(out, lintEpicMilestones(g)...)
 	out = append(out, lintEpicOpensAfter(g)...)
 	out = append(out, lintEpicGateMembers(g)...)
