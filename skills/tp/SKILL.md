@@ -700,11 +700,13 @@ refusal and its exit code — is under the same form in [REFERENCE.md](REFERENCE
 | `tp epic set gates.<m>.<threshold\|purpose\|deferrable\|members>=<value>` | Edit one gate |
 | `tp epic remove <id>` | Remove an epic nothing depends on |
 | `tp epic remove <id> --force` | Also drop its edges, memberships and groups |
+| `tp epic rename <old> <new>` | Rename an id in the graph and its bound task files (v1.39.0) |
 | `tp epic import <file>` | Write a graph into an empty file |
 | `tp epic import <file> --force` | Replace a file that holds epics |
 | `tp epic add <epic> --if-revision <hex>` | Write only at this revision, else exit 4 |
 | `tp epic set <id> <field>=<value> --if-revision <hex>` | The same guard |
 | `tp epic remove <id> --if-revision <hex>` | The same guard |
+| `tp epic rename <old> <new> --if-revision <hex>` | The same guard |
 | `tp epic import <file> --if-revision <hex>` | The same guard |
 | `tp epic link <from> <to> <why>` | Add or re-explain an edge |
 | `tp epic link <from> <to> <why> --if-revision <hex>` | The same guard |
