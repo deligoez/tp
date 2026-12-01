@@ -130,8 +130,9 @@ func (a *actionability) reasons(c *model.Epic) []string {
 	return out
 }
 
-// dependencyLiveHeld reports whether a direct dependency of c is held from
-// going live, the case RecordEpicDone refuses.
+// dependencyLiveHeld reports whether a direct dependency of c, or an
+// effective member of a gate naming c in live_holds_on, is held from going
+// live, the case RecordEpicDone refuses.
 func (a *actionability) dependencyLiveHeld(c *model.Epic) bool {
 	for _, id := range conditionLiveHolders(a.g, c) {
 		if len(LiveHeldBy(a.g, id, a.states)) > 0 {
