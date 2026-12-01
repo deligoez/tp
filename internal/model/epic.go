@@ -116,12 +116,16 @@ type EpicTagCheck struct {
 // and non-ASCII included, stays as it is. Title, Acceptance and every Why are
 // content and keep their language.
 type Epic struct {
-	ID         string    `json:"id"`
-	Title      string    `json:"title"`
-	Milestone  string    `json:"milestone"`
-	Tags       []string  `json:"tags,omitempty"`
-	DependsOn  []EpicDep `json:"depends_on,omitempty"`
-	Acceptance string    `json:"acceptance,omitempty"`
+	ID        string    `json:"id"`
+	Title     string    `json:"title"`
+	Milestone string    `json:"milestone"`
+	Tags      []string  `json:"tags,omitempty"`
+	DependsOn []EpicDep `json:"depends_on,omitempty"`
+	// LiveAfter lists the epics that must be done before this one goes live,
+	// though not before it is built: it never blocks ready or next, and holds
+	// the epic's milestone gate (spec/backlog/live-after.md).
+	LiveAfter  []EpicLiveEdge `json:"live_after,omitempty"`
+	Acceptance string         `json:"acceptance,omitempty"`
 	// Description is the epic's optional markdown text: purpose, scope,
 	// non-goals, decisions and open questions (spec/backlog/
 	// epic-description.md). tp never parses it; empty or whitespace-only is
@@ -161,6 +165,13 @@ type EpicDep struct {
 	ID    string   `json:"id,omitempty"`
 	AnyOf []string `json:"any_of,omitempty"`
 	Why   string   `json:"why"`
+}
+
+// EpicLiveEdge is one live_after entry: the epic that must be done before
+// the carrying epic goes live, and why; Why is required by the schema.
+type EpicLiveEdge struct {
+	ID  string `json:"id"`
+	Why string `json:"why"`
 }
 
 // IsGroup reports whether d is an any-of group: it carries an any_of list,

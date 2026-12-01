@@ -32,12 +32,13 @@ var (
 	knownEpicForbiddenEdgeKeys = map[string]bool{"from": true, "to": true, "why": true}
 	knownEpicOwnerKeys         = map[string]bool{"handle": true, "name": true}
 	knownEpicKeys              = map[string]bool{
-		"id": true, "title": true, "milestone": true, "tags": true, "depends_on": true, "acceptance": true, "description": true, "root": true,
+		"id": true, "title": true, "milestone": true, "tags": true, "depends_on": true, "live_after": true, "acceptance": true, "description": true, "root": true,
 		"condition": true, "owner": true, "estimate_minutes": true, "claimed": true, "done": true,
 	}
 	knownEpicGateKeys     = map[string]bool{"members": true, "deferrable": true, "threshold": true, "purpose": true, "met": true}
 	knownEpicTagCheckKeys = map[string]bool{"provided_by": true, "direct": true}
 	knownEpicDepKeys      = map[string]bool{"id": true, "any_of": true, "why": true}
+	knownEpicLiveKeys     = map[string]bool{"id": true, "why": true}
 )
 
 // EpicGraphUnknownKey is a key outside the schema. Path locates it
@@ -112,6 +113,11 @@ func loadEpicGraph(tpDir string, lenientOpensAfter bool) (*model.EpicGraph, []Ep
 		_ = json.Unmarshal(e["depends_on"], &deps)
 		for j, d := range deps {
 			unknown = append(unknown, unknownKeys(d, knownEpicDepKeys, fmt.Sprintf("%sdepends_on[%d].", prefix, j), id)...)
+		}
+		var live []map[string]json.RawMessage
+		_ = json.Unmarshal(e["live_after"], &live)
+		for j, d := range live {
+			unknown = append(unknown, unknownKeys(d, knownEpicLiveKeys, fmt.Sprintf("%slive_after[%d].", prefix, j), id)...)
 		}
 	}
 	return &g, unknown, nil
