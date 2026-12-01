@@ -2939,7 +2939,8 @@ The read commands write nothing and list epics in graph order, every list `[]` w
   `purpose` trimmed, `null` when it is unset, empty or only whitespace. `members` is `GateMembers`'
   list, `members_implicit` true when the gate names none, `member_count` its length. `closure` is the
   not-done epics the not-done members reach through `depends_on` entries not yet satisfied, members
-  included, cut at done epics and never entering a moot one, per milestone in milestone order;
+  included, and (v1.38.0) every member's not-done `live_after` targets with what they reach, a done
+  member's too, cut at done epics and never entering a moot one, per milestone in milestone order;
   `track_index` is the index of the milestone's track in `milestones`, absent for a milestone no track lists, and
   `cross_track` marks every milestone other than `<m>` that shares no track with it (two untracked
   milestones share none), as information.

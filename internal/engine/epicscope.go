@@ -197,6 +197,9 @@ func blindClosure(epics map[string]*model.Epic, members []string) []string {
 	}
 	for _, id := range members {
 		add(id)
+		for _, l := range memberLiveAfter(epics, id) {
+			add(l.ID)
+		}
 	}
 	for len(queue) > 0 {
 		id := queue[0]
@@ -209,6 +212,16 @@ func blindClosure(epics map[string]*model.Epic, members []string) []string {
 		}
 	}
 	return slices.Sorted(maps.Keys(in))
+}
+
+// memberLiveAfter is gate member id's live_after list, nil for an id the
+// graph does not hold: a gate needs those targets done, the member's work
+// does not (spec/backlog/live-after.md).
+func memberLiveAfter(epics map[string]*model.Epic, id string) []model.EpicLiveEdge {
+	if e := epics[id]; e != nil {
+		return e.LiveAfter
+	}
+	return nil
 }
 
 // scopeWalk walks depends_on edges backwards from a gate's members through
@@ -384,6 +397,10 @@ func (w *scopeWalk) walk(members []string, cut string, plainOnly bool) scopeSet 
 	}
 	for _, id := range members {
 		add(id, nil)
+		// A member done but not yet live still holds the gate on its targets.
+		for _, l := range memberLiveAfter(w.epics, id) {
+			add(l.ID, nil)
+		}
 	}
 	for len(queue) > 0 {
 		id := queue[0]
