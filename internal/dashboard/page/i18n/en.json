@@ -382,6 +382,7 @@
   "drawer.noDownstream": "nothing waits on it",
   "drawer.specs": "Specs bound to it",
   "drawer.dependsOn": "Depends on",
+  "drawer.liveAfter": "Goes live after",
   "drawer.dependedOnBy": "Depended on by",
   "drawer.nothing": "Nothing.",
   "drawer.more": "{n} more",

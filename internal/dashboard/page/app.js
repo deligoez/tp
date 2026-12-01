@@ -1507,6 +1507,9 @@
     const row = (ids, inner) => "<li" + (ids.every(isDone) ? ' class="dn"' : "") + ">" + inner + "</li>";
     const deps = (ge.depends_on || []).map((d) => row(d.any_of || [d.id], (d.any_of ? '<span class="muted">' + esc(t("wait.oneOf")) + "</span> " : "") +
       (d.any_of || [d.id]).map((x) => epicLink(x) + (isDone(x) ? " " + doneMark : "")).join(", ") + why(d.why)));
+    // What must be done before the epic goes live, though not before it is
+    // built (spec/backlog/live-after.md): drawn only when the epic has any.
+    const live = (ge.live_after || []).map((d) => row([d.id], epicLink(d.id) + (isDone(d.id) ? " " + doneMark : "") + why(d.why)));
     const needs = [...new Set(mapView.dependents[id] || [])].map((y) => {
       const d = (mapView.deps[y] || []).find((x) => x.id === id) || {};
       return row([y], epicLink(y) + (isDone(y) ? " " + doneMark : "") + groupHTML(d.group) + why(d.why));
@@ -1542,6 +1545,7 @@
       "<dl>" + fields.map(([k, v, html]) => "<dt>" + esc(k) + "</dt><dd>" + (html ? v : esc(v)) + "</dd>").join("") + "</dl></div>" + '<div class="dside">' +
       ((e.files || []).length ? "<div><h4>" + esc(t("drawer.specs")) + '</h4><ul class="elist">' + e.files.map(fileLine).join("") + "</ul></div>" : "") +
       "<div><h4>" + esc(t("drawer.dependsOn")) + "</h4>" + rows("deps", deps) + "</div>" +
+      (live.length ? "<div><h4>" + esc(t("drawer.liveAfter")) + "</h4>" + rows("live", live) + "</div>" : "") +
       "<div><h4>" + esc(t("drawer.dependedOnBy")) + "</h4>" + rows("needs", needs) + "</div>" +
       fold("history", "<summary><h4>" + esc(t("drawer.history")) + "</h4></summary>" + info("ehistory", t("drawer.history")) + epicHistoryHTML(id)) + "</div>";
   }
