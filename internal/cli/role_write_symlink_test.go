@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -134,30 +133,17 @@ func TestRoleWriteHookAllowsAcrossASymlinkedRootBeforeTheRoundDirExists(t *testi
 // 490-component path at 8.2s alone and 11.0s beside the four concurrent role
 // siblings a `tp run` round actually spawns.
 //
-// The assertion is a RATIO against a shallow path, not a wall-clock deadline,
-// and that is the whole design of this test. An absolute deadline measures the
-// machine as much as the hook: the unbounded walk cost 0.22s on an idle machine
-// and 5.2s with four agents running, so a deadline either passes when it should
-// fail or fails when the machine is merely busy. Both halves here are measured
-// back to back and share whatever load exists, so the ratio cancels it out.
-// Unbounded, deep costs ~6x shallow; bounded, the two are within noise.
+// The assertion counts the walk's steps instead of timing it. Each step is one
+// `cd`, so the hook runs under `sh -x` and the test counts the traced `cd`
+// lines: a bounded walk takes the same number of steps on a 40-component and a
+// 440-component missing path, an unbounded one takes about ten times as many.
+// An earlier version compared the deep path's wall-clock cost with a shallow
+// one's, and that ratio still failed under load (the 1.38.0 mutation run's
+// baseline step); a count does not depend on the machine.
 func TestRoleWriteHookStaysCheapOnADeepMissingPath(t *testing.T) {
 	t.Parallel()
 	root := filepath.Join(t.TempDir(), "real")
 	require.NoError(t, os.MkdirAll(root, 0o755))
-
-	// Single-character components on purpose. The walk is bounded by path
-	// DEPTH, but `dirname` refuses a path longer than PATH_MAX and returns
-	// empty, which ends the walk after one step — so a fixture built from
-	// wider components silently stops measuring the thing it is named for.
-	// That is not hypothetical: the first version of this test used five-byte
-	// components, came to 2494 bytes, and passed while the defect was live.
-	deep := root
-	for i := range 440 {
-		deep = filepath.Join(deep, string(rune('a'+i%26)))
-	}
-	require.Less(t, len(deep), 1000,
-		"the fixture must stay under PATH_MAX or dirname ends the walk before it starts")
 
 	env := []string{
 		"TP_ROUND_DIR=" + filepath.Join(root, "rounds", "review-r1"),
@@ -165,50 +151,57 @@ func TestRoleWriteHookStaysCheapOnADeepMissingPath(t *testing.T) {
 		"TP_UNIT_ID=implementer",
 		"TP_UNIT_KIND=review-role",
 		"TP_UNIT_SEQ=3",
+		"PS4=+TPTRACE ",
 	}
-
-	// The script path is resolved ONCE, outside the timing loop. Going through
-	// runRoleWriteHookAt would call repoRoot on every invocation, and that
-	// fixed ~80ms swamps the ~100ms the walk costs — measured, and it made the
-	// deep case look faster than the shallow one.
 	script := filepath.Join(repoRoot(t), "hooks", "pre-tool-use-role-write-allow.sh")
 
-	// Fastest of three: contention only ever adds time, so the minimum is the
-	// honest estimate of what each case costs.
-	best := func(path string) (time.Duration, int) {
-		fastest, code := time.Hour, 0
-		for range 3 {
-			cmd := exec.Command(script) //nolint:gosec // a fixed path inside the repo under test
-			cmd.Env = env
-			cmd.Dir = root
-			cmd.Stdin = strings.NewReader(
-				fmt.Sprintf(`{"tool_name":"Write","tool_input":{"file_path":%q}}`, path))
-			start := time.Now()
-			err := cmd.Run()
-			elapsed := time.Since(start)
-			var exitErr *exec.ExitError
-			if errors.As(err, &exitErr) {
-				code = exitErr.ExitCode()
-			} else {
-				require.NoError(t, err, "the hook must exit rather than fail to start")
-				code = 0
-			}
-			if elapsed < fastest {
-				fastest = elapsed
+	// steps runs the hook on a missing path depth components below root and
+	// returns its exit code and the number of `cd` steps it traced.
+	//
+	// Single-character components on purpose: `dirname` and `cd` refuse a path
+	// longer than PATH_MAX, which ends the walk after one step, so a fixture
+	// built from wider components stops measuring the thing it is named for.
+	// The first version of this test used five-byte components, came to 2494
+	// bytes, and passed while the defect was live.
+	steps := func(depth int) (int, int) {
+		deep := root
+		for i := range depth {
+			deep = filepath.Join(deep, string(rune('a'+i%26)))
+		}
+		require.Less(t, len(deep), 1000,
+			"the fixture must stay under PATH_MAX or the walk ends before it starts")
+		cmd := exec.Command("sh", "-x", script) //nolint:gosec // a fixed path inside the repo under test
+		cmd.Env = env
+		cmd.Dir = root
+		cmd.Stdin = strings.NewReader(fmt.Sprintf(
+			`{"tool_name":"Write","tool_input":{"file_path":%q}}`, filepath.Join(deep, "role-implementer.ndjson.part")))
+		var trace strings.Builder
+		cmd.Stderr = &trace
+		code := 0
+		err := cmd.Run()
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			code = exitErr.ExitCode()
+		} else {
+			require.NoError(t, err, "the hook must exit rather than fail to start")
+		}
+		cds := 0
+		for line := range strings.SplitSeq(trace.String(), "\n") {
+			if strings.HasPrefix(strings.TrimLeft(line, "+"), "TPTRACE cd ") {
+				cds++
 			}
 		}
-		return fastest, code
+		return code, cds
 	}
 
-	deepCost, deepCode := best(filepath.Join(deep, "role-implementer.ndjson.part"))
-	// Same shape, same verdict, one level of missing directory instead of 490.
-	shallowCost, _ := best(filepath.Join(root, "rounds", "review-r1", "role-tester.ndjson.part"))
-
-	t.Logf("MEASURED deep=%v shallow=%v", deepCost, shallowCost)
+	shallowCode, shallowSteps := steps(40)
+	deepCode, deepSteps := steps(440)
+	t.Logf("MEASURED cd steps: depth 40=%d, depth 440=%d", shallowSteps, deepSteps)
+	require.Equal(t, 2, shallowCode, "a path outside the unit is denied")
 	require.Equal(t, 2, deepCode, "a path outside the unit is denied however deep it is")
-	require.Less(t, deepCost, 3*shallowCost,
-		"the ancestor walk must be bounded (deep %v vs shallow %v): an unbounded one lets the runtime kill the hook past its declared timeout, and a killed PreToolUse hook denies nothing",
-		deepCost, shallowCost)
+	require.Positive(t, deepSteps, "the trace must show the walk's cd steps, or this test counts nothing")
+	require.Equal(t, shallowSteps, deepSteps,
+		"the ancestor walk must be bounded: an unbounded one grows with depth, lets the runtime kill the hook past its declared timeout, and a killed PreToolUse hook denies nothing")
 }
 
 // TestRoleWriteHookReadsTheMCPPathArgument pins the half of the v0.35.2 fence
