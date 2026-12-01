@@ -28,11 +28,12 @@ const (
 
 // ConditionsNotActionable returns, for every condition of g that is neither
 // done nor moot (MootEpics), the reasons it is not actionable, in the order
-// NotActionableMilestone, NotActionableDependencies, NotActionableDependents,
-// NotActionableDeferrable; an empty, non-nil list when it is actionable
-// (spec/1.6.0.md F3). A condition is actionable when it is no deferrable
-// member (IsDeferrableMember), its milestone is open, its direct
-// dependencies are done, and at least one of: it is a member (GateMembers) of
+// NotActionableMilestone, NotActionableDependencies, NotActionableLiveHeld,
+// NotActionableDependents, NotActionableDeferrable; an empty, non-nil list
+// when it is actionable (spec/1.6.0.md F3). A condition is actionable when it
+// is no deferrable member (IsDeferrableMember), its milestone is open, its
+// direct dependencies are done and none is live-held (LiveHeldBy), and at
+// least one of: it is a member (GateMembers) of
 // the gate of an open milestone, so deciding it can turn that gate green;
 // nothing depends on it; or an epic depending on it that is no deferrable
 // member can move (not done, in an open milestone or with a bound file) and
