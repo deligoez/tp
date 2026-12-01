@@ -83,6 +83,9 @@ type epicExportEpic struct {
 	BlockedByAnyOf [][]string `json:"blocked_by_any_of"`
 	Blocked        bool       `json:"blocked"`
 	Held           bool       `json:"held"`
+	// LiveHeldBy lists the live_after targets not done, which hold the epic
+	// from going live but not from work (spec/backlog/live-after.md).
+	LiveHeldBy []string `json:"live_held_by"`
 	// Moot marks a moot epic (engine.MootEpics), which carries it in place
 	// of actionable and not_actionable.
 	Moot bool `json:"moot,omitempty"`
@@ -240,6 +243,10 @@ func epicExportEpics(g *model.EpicGraph, states map[string]engine.EpicState, bou
 		waits := epicUndoneDeps(e, states, conditions)
 		item.BlockedBy, item.HeldBy, item.BlockedByAnyOf, item.HeldByAnyOf = waits.BlockedBy, waits.HeldBy, waits.BlockedByAnyOf, waits.HeldByAnyOf
 		item.Blocked, item.Held = waits.blocked(), waits.held()
+		item.LiveHeldBy = engine.LiveHeldBy(g, e.ID, states)
+		if item.LiveHeldBy == nil {
+			item.LiveHeldBy = []string{}
+		}
 		epics = append(epics, item)
 	}
 	return epics
