@@ -25,11 +25,13 @@ type epicGateResult struct {
 	ThresholdChanged bool             `json:"threshold_changed,omitempty"`
 }
 
-// epicGateMember is one member of the gate: green when it is done.
+// epicGateMember is one member of the gate: green when it is done and no
+// live_after target holds it from going live; LiveHeldBy names those targets.
 type epicGateMember struct {
-	ID     string `json:"id"`
-	State  string `json:"state"`
-	Status string `json:"status"`
+	ID         string   `json:"id"`
+	State      string   `json:"state"`
+	Status     string   `json:"status"`
+	LiveHeldBy []string `json:"live_held_by,omitempty"`
 }
 
 // epicGateEpic is one deferrable epic, which never holds the gate.
@@ -160,11 +162,12 @@ func epicGateReport(g *model.EpicGraph, m string, states map[string]engine.EpicS
 	}
 	for _, id := range members {
 		status := states[id].Status
+		held := engine.LiveHeldBy(g, id, states)
 		state := "red"
-		if status == engine.EpicStatusDone {
+		if status == engine.EpicStatusDone && len(held) == 0 {
 			state = "green"
 		}
-		result.Members = append(result.Members, epicGateMember{ID: id, State: state, Status: status})
+		result.Members = append(result.Members, epicGateMember{ID: id, State: state, Status: status, LiveHeldBy: held})
 	}
 	for _, id := range deferrable {
 		result.Deferrable = append(result.Deferrable, epicGateEpic{ID: id, Status: states[id].Status})
