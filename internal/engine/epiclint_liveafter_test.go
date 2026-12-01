@@ -282,7 +282,14 @@ func TestLintEpicGraph_LiveAfterOpensLaterThroughADependedCondition(t *testing.T
 	g.Gates = map[string]model.EpicGate{"A": {Members: []string{"f", "n"}, LiveHoldsOn: "rel"}}
 	found := findingsOf(t, LintEpicGraph(g, nil), EpicRuleLiveAfterOpensLater)
 	require.Len(t, found, 1, "%v", found)
-	assert.Contains(t, found[0].Message, `"rel"`)
+	assert.Contains(t, found[0].Message, `condition "rel" carries, which gate member "n"`)
+
+	g.Epics[4].DependsOn = []model.EpicDep{{AnyOf: []string{"rel", "b"}, Why: "either"}}
+	assert.Empty(t, findingsOf(t, LintEpicGraph(g, nil), EpicRuleLiveAfterOpensLater), "another member can satisfy the group")
+
+	g.Epics[4].DependsOn = []model.EpicDep{{ID: "rel", Why: "w"}}
+	g.Epics[3].Done = &model.EpicDone{At: time.Now(), Evidence: "released"}
+	assert.Empty(t, findingsOf(t, LintEpicGraph(g, nil), EpicRuleLiveAfterOpensLater), "a done condition holds nothing")
 }
 
 // A condition already done enforces nothing it carries, so its holders are
