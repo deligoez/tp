@@ -89,16 +89,7 @@ type liveHoldWait struct {
 // condition is an effective member or a transitive dependency of one: the
 // member cannot be done before the condition is.
 func liveHoldWaits(g *model.EpicGraph) (waits []liveHoldWait, enforced map[string]bool) {
-	enforced = map[string]bool{}
-	carried := map[string][]string{}
-	for i := range g.Epics {
-		if c := &g.Epics[i]; c.Condition {
-			carried[c.ID] = conditionLiveHolders(g, c)
-			for _, h := range carried[c.ID] {
-				enforced[h] = enforced[h] || c.Done == nil
-			}
-		}
-	}
+	carried, enforced := carriedLiveHolds(g)
 	for _, m := range trackedMilestones(g) {
 		members, deferrable := GateMembers(g, m)
 		for _, id := range members {
@@ -117,6 +108,22 @@ func liveHoldWaits(g *model.EpicGraph) (waits []liveHoldWait, enforced map[strin
 		}
 	}
 	return waits, enforced
+}
+
+// carriedLiveHolds maps each condition to the holders it carries
+// (conditionLiveHolders), and marks a holder enforced when a condition not
+// yet done carries it.
+func carriedLiveHolds(g *model.EpicGraph) (carried map[string][]string, enforced map[string]bool) {
+	carried, enforced = map[string][]string{}, map[string]bool{}
+	for i := range g.Epics {
+		if c := &g.Epics[i]; c.Condition {
+			carried[c.ID] = conditionLiveHolders(g, c)
+			for _, h := range carried[c.ID] {
+				enforced[h] = enforced[h] || c.Done == nil
+			}
+		}
+	}
+	return carried, enforced
 }
 
 // dependencyClosure returns id and every epic it depends on transitively,
