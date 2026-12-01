@@ -19,8 +19,11 @@ import (
 // epicApplySet is the action a set row reports.
 const epicApplySet = "set"
 
+// epicApplyRenamed is the action a rename row reports.
+const epicApplyRenamed = "renamed"
+
 // epicApplyUsageHint answers a malformed payload row.
-const epicApplyUsageHint = `each line is one row: {"op":"add","epic":{...}}, {"op":"link","from":...,"to":...|"any_of":[...],"why":...}, {"op":"unlink","from":...,"to":...|"any_of":[...]}, {"op":"set","id":...,"field":...,"value":...}, {"op":"set","field":...,"value":...} or {"op":"remove","id":...,"force":bool}; records (done, claim, gate --met) and import are not rows`
+const epicApplyUsageHint = `each line is one row: {"op":"add","epic":{...}}, {"op":"link","from":...,"to":...|"any_of":[...],"why":...}, {"op":"unlink","from":...,"to":...|"any_of":[...]}, {"op":"set","id":...,"field":...,"value":...}, {"op":"set","field":...,"value":...}, {"op":"remove","id":...,"force":bool} or {"op":"rename","from":...,"to":...}; records (done, claim, gate --met) and import are not rows`
 
 // epicApplyFileHint answers an unreadable payload path.
 const epicApplyFileHint = "check the tp epic apply path — it takes an NDJSON file, one row JSON object per line"
@@ -60,6 +63,8 @@ type epicApplyStep struct {
 	mutate func(*model.EpicGraph) error
 	action *string
 	ids    []string
+	// rename is a rename row's rename, reported once the row ran.
+	rename *epicRename
 }
 
 // epicApplyRowError is a failure at one row: an absent subject or an absent
@@ -78,7 +83,7 @@ func (e *epicApplyRowError) Unwrap() error { return e.Err }
 func newEpicApplyCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "apply <ndjson>",
-		Short: "Apply add, link, unlink, set and remove rows in order as one write, linting only the final state; any error writes nothing",
+		Short: "Apply add, link, unlink, set, remove and rename rows in order as one write, linting only the final state; any error writes nothing",
 		Args:  cobra.ExactArgs(1),
 		RunE:  runEpicApply,
 	}
@@ -95,7 +100,8 @@ func runEpicApply(cmd *cobra.Command, args []string) error {
 	steps := readEpicApplySteps(args[0])
 	dryRun, _ := cmd.Flags().GetBool("dry-run")
 	rows := make([]epicApplyRowAction, 0, len(steps))
-	opts := epicWriteOpts{ifRevision: epicIfRevision(cmd), apply: true, dryRun: dryRun, rows: &rows, bulkLines: map[string][]int{}}
+	var renames []epicRename
+	opts := epicWriteOpts{ifRevision: epicIfRevision(cmd), apply: true, dryRun: dryRun, rows: &rows, bulkLines: map[string][]int{}, renames: &renames}
 	for i := range steps {
 		for _, id := range steps[i].ids {
 			opts.bulkLines[id] = append(opts.bulkLines[id], steps[i].line)
@@ -106,6 +112,9 @@ func runEpicApply(cmd *cobra.Command, args []string) error {
 			s := &steps[i]
 			if err := s.mutate(g); err != nil {
 				return &epicApplyRowError{Line: s.line, Err: err}
+			}
+			if s.rename != nil {
+				renames = append(renames, *s.rename)
 			}
 			rows = append(rows, epicApplyRowAction{Line: s.line, Op: s.op, Action: *s.action})
 		}
@@ -175,8 +184,10 @@ func parseEpicApplyRow(line []byte) (epicApplyStep, error) {
 		}
 		action := engine.EpicEdgeRemoved
 		return epicApplyStep{op: r.Op, mutate: engine.RemoveEpicRow(*r.ID, r.Force), action: &action, ids: []string{*r.ID}}, nil
+	case "rename":
+		return epicApplyRenameStep(&r)
 	}
-	return epicApplyStep{}, fmt.Errorf("unknown op %q: one of add, link, unlink, set, remove", r.Op)
+	return epicApplyStep{}, fmt.Errorf("unknown op %q: one of add, link, unlink, set, remove, rename", r.Op)
 }
 
 // epicApplyAddStep builds an add row: the epic replaces the one with its id,
@@ -225,6 +236,17 @@ func epicApplyLinkStep(r *epicApplyRow) (epicApplyStep, error) {
 		s.ids = append(s.ids, *r.To)
 	}
 	return s, nil
+}
+
+// epicApplyRenameStep builds a rename row, which renames as tp epic rename
+// does; later rows name the epic by its new id.
+func epicApplyRenameStep(r *epicApplyRow) (epicApplyStep, error) {
+	if r.From == "" || r.To == nil {
+		return epicApplyStep{}, errors.New(`a rename row takes "from" and "to"`)
+	}
+	action := epicApplyRenamed
+	rename := epicRename{From: r.From, To: *r.To}
+	return epicApplyStep{op: r.Op, mutate: engine.RenameEpic(r.From, *r.To), action: &action, ids: []string{r.From, *r.To}, rename: &rename}, nil
 }
 
 // epicApplySetStep builds a set row: with id an epic field, as tp epic set
