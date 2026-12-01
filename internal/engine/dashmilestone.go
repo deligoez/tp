@@ -59,8 +59,9 @@ func MilestoneStates(g *model.EpicGraph, states map[string]EpicState, matcher *P
 	return out
 }
 
-// gateMembersCount counts milestone's gate members and those done, leaving
-// out a deferrable epic even where an explicit members list names it.
+// gateMembersCount counts milestone's gate members and those green (done, and
+// no live_after target undone), leaving out a deferrable epic even where an
+// explicit members list names it.
 func gateMembersCount(g *model.EpicGraph, milestone string, states map[string]EpicState) (done, members int) {
 	ids, deferrable := GateMembers(g, milestone)
 	for _, id := range ids {
@@ -68,7 +69,9 @@ func gateMembersCount(g *model.EpicGraph, milestone string, states map[string]Ep
 			continue
 		}
 		members++
-		if states[id].Status == EpicStatusDone {
+		// A member counts once it is green: done, and not held from going
+		// live by a live_after target (spec/backlog/live-after.md).
+		if states[id].Status == EpicStatusDone && len(LiveHeldBy(g, id, states)) == 0 {
 			done++
 		}
 	}
