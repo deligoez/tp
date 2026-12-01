@@ -84,7 +84,10 @@ type liveHoldWait struct {
 
 // liveHoldWaits returns every gate wait on a live_after hold, in tracked
 // milestone order, and the set of holders something enforces: a gate that
-// holds live itself, or a condition carrying the hold, a gate member or not.
+// holds live itself, or a condition not yet done carrying the hold, a gate
+// member or not. A gate waits on the holds a condition carries when that
+// condition is an effective member or a transitive dependency of one: the
+// member cannot be done before the condition is.
 func liveHoldWaits(g *model.EpicGraph) (waits []liveHoldWait, enforced map[string]bool) {
 	enforced = map[string]bool{}
 	carried := map[string][]string{}
@@ -92,7 +95,7 @@ func liveHoldWaits(g *model.EpicGraph) (waits []liveHoldWait, enforced map[strin
 		if c := &g.Epics[i]; c.Condition {
 			carried[c.ID] = conditionLiveHolders(g, c)
 			for _, h := range carried[c.ID] {
-				enforced[h] = true
+				enforced[h] = enforced[h] || c.Done == nil
 			}
 		}
 	}
@@ -106,12 +109,61 @@ func liveHoldWaits(g *model.EpicGraph) (waits []liveHoldWait, enforced map[strin
 				enforced[id] = true
 				waits = append(waits, liveHoldWait{Holder: id, Gate: m})
 			}
-			for _, h := range carried[id] {
-				waits = append(waits, liveHoldWait{Holder: h, Gate: m, Via: id})
+			for _, via := range dependencyClosure(g, id) {
+				for _, h := range carried[via] {
+					waits = append(waits, liveHoldWait{Holder: h, Gate: m, Via: via})
+				}
 			}
 		}
 	}
 	return waits, enforced
+}
+
+// dependencyClosure returns id and every epic it depends on transitively,
+// through plain edges and any-of members alike, id first and then in the
+// order the walk meets them, once each.
+func dependencyClosure(g *model.EpicGraph, id string) []string {
+	out, seen := []string{id}, map[string]bool{id: true}
+	for i := 0; i < len(out); i++ {
+		k := epicIndex(g, out[i])
+		if k < 0 {
+			continue
+		}
+		for _, d := range g.Epics[k].DependsOn {
+			for _, dep := range d.Names() {
+				if !seen[dep] {
+					seen[dep] = true
+					out = append(out, dep)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// conditionLiveHeldReason is RecordEpicDone's reason for refusing condition
+// c: the holds of its direct dependencies, then those each gate naming c in
+// live_holds_on hands it, naming the gate; "" when nothing is held.
+func conditionLiveHeldReason(g *model.EpicGraph, c *model.Epic, states map[string]EpicState) string {
+	var direct []string
+	for _, d := range c.DependsOn {
+		direct = append(direct, d.Names()...)
+	}
+	parts := []string{}
+	if r := liveHeldReason(g, direct, states); r != "" {
+		parts = append(parts, r)
+	}
+	for _, m := range trackedMilestones(g) {
+		if g.Gates[m].LiveHoldsOn != c.ID {
+			continue
+		}
+		members, deferrable := GateMembers(g, m)
+		effective := slices.DeleteFunc(slices.Clone(members), func(id string) bool { return slices.Contains(deferrable, id) })
+		if r := liveHeldReason(g, effective, states); r != "" {
+			parts = append(parts, fmt.Sprintf("gate %q hands it its members' live holds (live_holds_on): %s", m, r))
+		}
+	}
+	return strings.Join(parts, "; ")
 }
 
 // liveHeldReason names each of ids that LiveHeldBy holds, with its targets,
