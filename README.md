@@ -446,6 +446,7 @@ Every rule identifier tp can put in a `findings[].rule` field, and the command t
 | `unknown-key` | `tp epic lint` | error | A key outside the epic graph file's schema |
 | `missing-why` | `tp epic lint` | error | An edge, an any-of group, a `live_after` entry or a `forbidden_edges` rule has no `why`, or one that is empty once trimmed |
 | `live-after-shape` | `tp epic lint` | error | A `live_after` entry names the epic itself, an epic it already has a plain `depends_on` edge to, or a target the list names before |
+| `live-after-opens-later` | `tp epic lint` | error | A gate member's `live_after` target sits in a milestone that opens after that gate, so the gate waits on the target and the target's milestone waits on the gate |
 | `forbidden-dependency` | `tp epic lint` | error | A direct edge, or an any-of member, from an epic a `forbidden_edges` rule's `from` selects to one its `to` selects (selectors: `epic`, `milestone`, `tag`, or `track_of`, the track holding the named milestone); one finding per edge, naming both epics and the rule's `why`. Transitive paths are not checked |
 | `unknown-milestone` | `tp epic lint` | error | An epic's `milestone` is absent or in no track, or `opens_after` names a milestone in no track |
 | `later-milestone-dependency` | `tp epic lint` | error | An epic depends on one in a later milestone of the same track; edges across tracks are free. An `any_of` group is reported only when every member is in a later milestone of the track |
