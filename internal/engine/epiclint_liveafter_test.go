@@ -78,3 +78,23 @@ func TestLintEpicGraph_LiveAfterShape(t *testing.T) {
 		assert.Equal(t, EpicSeverityError, f.Severity)
 	}
 }
+
+// The markdown export lists what an epic goes live after in its depends-on
+// cell, after the edges and marked apart.
+func TestEpicGraphMarkdown_LiveAfter(t *testing.T) {
+	md := EpicGraphMarkdown(liveAfterGraph(model.EpicLiveEdge{ID: "t", Why: "f goes live with t's text"}))
+	assert.Contains(t, md, "; live after t: f goes live with t's text |")
+}
+
+// An epic's review block shows its live_after list after depends_on, and the
+// snapshot parser keeps the two lists apart, a live_after entry keyed
+// "live after <id>", so neither why absorbs the other section.
+func TestEpicBlock_LiveAfter(t *testing.T) {
+	e := liveAfterGraph(model.EpicLiveEdge{ID: "t", Why: "f goes live with t's text"}).Epics[1]
+	e.DependsOn[0].Why = "f builds on b"
+	block := epicBlock(&e)
+	assert.Contains(t, block, "live_after:\n- t: f goes live with t's text\n")
+	p := parseEpicBlock(block)
+	assert.Equal(t, "f builds on b", p.edges["b"])
+	assert.Equal(t, "f goes live with t's text", p.edges["live after t"])
+}
