@@ -156,7 +156,7 @@ func GatePurpose(g *model.EpicGraph, milestone string) string {
 // epics by id (epicsByID).
 func gateScopeFingerprint(g *model.EpicGraph, milestone string, epics map[string]*model.Epic) string {
 	members, deferrable := GateMembers(g, milestone)
-	return scopeFingerprint(members, blindClosure(epics, members), g.Gates[milestone].Threshold, deferrable, GatePurpose(g, milestone))
+	return scopeFingerprint(members, blindClosure(g, epics, milestone, members), g.Gates[milestone].Threshold, deferrable, GatePurpose(g, milestone))
 }
 
 // scopeFingerprint hashes the members sorted, the status-blind closure's ids
@@ -185,8 +185,11 @@ func scopeFingerprint(members, closure []string, threshold string, deferrable []
 // blindClosure returns, sorted, the ids members reach with every epic taken
 // as not done and every any-of member followed, satisfied groups included:
 // the closure as the graph's shape alone draws it, so closing an epic leaves
-// the fingerprint where it was.
-func blindClosure(epics map[string]*model.Epic, members []string) []string {
+// the fingerprint where it was. milestone's gate decides whether its members'
+// live_after targets count (GateHoldsLive); a condition reached brings the
+// targets it carries.
+func blindClosure(g *model.EpicGraph, epics map[string]*model.Epic, milestone string, members []string) []string {
+	holdsLive := GateHoldsLive(g, milestone)
 	in := map[string]bool{}
 	queue := []string{}
 	add := func(id string) {
@@ -197,8 +200,10 @@ func blindClosure(epics map[string]*model.Epic, members []string) []string {
 	}
 	for _, id := range members {
 		add(id)
-		for _, l := range memberLiveAfter(epics, id) {
-			add(l.ID)
+		if holdsLive {
+			for _, l := range memberLiveAfter(epics, id) {
+				add(l.ID)
+			}
 		}
 	}
 	for len(queue) > 0 {
@@ -209,6 +214,9 @@ func blindClosure(epics map[string]*model.Epic, members []string) []string {
 			for _, m := range d.Members() {
 				add(m)
 			}
+		}
+		for _, t := range carriedLiveTargets(g, epics[id]) {
+			add(t)
 		}
 	}
 	return slices.Sorted(maps.Keys(in))
@@ -395,11 +403,15 @@ func (w *scopeWalk) walk(members []string, cut string, plainOnly bool) scopeSet 
 		}
 		queue = append(queue, id)
 	}
+	holds := GateHoldsLive(w.g, w.milestone)
 	for _, id := range members {
 		add(id, nil)
-		// A member done but not yet live still holds the gate on its targets.
-		for _, l := range memberLiveAfter(w.epics, id) {
-			add(l.ID, nil)
+		// A member done but not yet live still holds the gate on its targets,
+		// unless the gate hands its holds to a condition.
+		if holds {
+			for _, l := range memberLiveAfter(w.epics, id) {
+				add(l.ID, nil)
+			}
 		}
 	}
 	for len(queue) > 0 {
@@ -410,8 +422,32 @@ func (w *scopeWalk) walk(members []string, cut string, plainOnly bool) scopeSet 
 				w.follow(d, set.anyOf[id], add)
 			}
 		}
+		// A condition in the closure waits on the holds it carries.
+		for _, t := range carriedLiveTargets(w.g, w.epics[id]) {
+			add(t, set.anyOf[id])
+		}
 	}
 	return set
+}
+
+// carriedLiveTargets lists the live_after targets condition c's done waits on
+// (conditionLiveHolders), once each; nil for an epic that is no condition.
+func carriedLiveTargets(g *model.EpicGraph, c *model.Epic) []string {
+	if !c.Condition {
+		return nil
+	}
+	var out []string
+	byID := epicsByID(g)
+	for _, h := range conditionLiveHolders(g, c) {
+		if e := byID[h]; e != nil {
+			for _, l := range e.LiveAfter {
+				if !slices.Contains(out, l.ID) {
+					out = append(out, l.ID)
+				}
+			}
+		}
+	}
+	return out
 }
 
 // follow hands add the epics one unsatisfied depends_on entry names: a plain
