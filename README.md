@@ -268,7 +268,7 @@ tp epic link <from> <to> <why> # Add one edge, or reword its why
 tp epic unlink <from> <to>     # Remove one edge; every writer takes --if-revision <sha256 of the file> and prints revision
 tp epic apply <ndjson>         # add/link/unlink/set/remove rows in order as one write, linting only the end state (--dry-run)
 tp epic milestone add <name>   # Insert a milestone --after|--before <m>, or open a --new-track with it
-tp epic gate <m>               # A milestone's gate: members green or red, deferrable apart, threshold; exit 0 only when green
+tp epic gate <m>               # A milestone's gate: members green or red (a live_after target undone is red), deferrable apart, threshold; exit 0 only when green
 tp epic scope <m>              # What a gate pulls in: closure per milestone, outside, removal shrink, members holding its opening, fingerprint
 tp epic done <id> --evidence e # Record an epic with no bound file done (--undo removes it); a condition needs its acceptance
 tp epic claim <id> --by <name> # Reserve an epic (--release frees it); refused when claimed, on a condition, a done or a bound epic
@@ -609,7 +609,12 @@ owns the spec written for it; the graph is designed and reviewed the way a spec 
   saying what it waits for: no task file, no claim, done only by an evidenced record. Work that must
   wait for it depends on it like any edge. The operator is asked for a condition only once it is
   `actionable`: it holds an open milestone's gate, or some epic waits on it and on nothing else
-  undone; otherwise `not_actionable` says why.
+  undone; otherwise `not_actionable` says why. Work the operator times by hand depends on a
+  condition too, and starts once its done record is written.
+- **Built now, live later.** An epic's `live_after` names epics that must be done before it goes
+  live but not before it is built, such as a text a feature needs before it is switched on. It
+  never holds the work; it keeps the epic red in its milestone's gate, so the gate cannot record
+  `--met`, and a condition that depends on the epic cannot be recorded done until the targets are.
 - **The graph gates the work.** While a bound file's epic has a dependency not done, `tp next`,
   `tp ready` and `tp claim` offer no task and name `blocked_by_epics`, and `tp resume` reports
   `epic-blocked`, so `tp run` stops instead of driving a unit that cannot move; a `wip` task still
