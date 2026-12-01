@@ -92,6 +92,26 @@ func TestEpicLiveAfter_ConditionWaitsForItsDependencies(t *testing.T) {
 	assert.Equal(t, 0, code, "stderr: %s", stderr)
 }
 
+// A condition whose direct dependency is live-held is not actionable, with
+// reason live_held, so no operator list asks for a decision tp refuses.
+func TestEpicLiveAfter_ConditionIsNotActionableWhileADependencyIsLiveHeld(t *testing.T) {
+	t.Parallel()
+	dir := epicGraphDir(t, liveAfterGraphJSON)
+	_, _, code := runTP(t, dir, "epic", "done", "f", "--evidence", "built")
+	require.Equal(t, 0, code)
+	stdout, stderr, code := runTP(t, dir, "epic", "export")
+	require.Equal(t, 0, code, "stderr: %s", stderr)
+	var cond map[string]any
+	for _, e := range decodeMap(t, stdout)["epics"].([]any) {
+		if m := e.(map[string]any); m["id"] == "go" {
+			cond = m
+		}
+	}
+	require.NotNil(t, cond)
+	assert.Contains(t, cond["not_actionable"], "live_held")
+	assert.Equal(t, false, cond["actionable"])
+}
+
 // tp epic export carries the stored edge in graph and each epic's
 // live_held_by, empty on an epic nothing holds.
 func TestEpicLiveAfter_Export(t *testing.T) {
