@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"maps"
+
 	"github.com/deligoez/tp/internal/model"
 )
 
@@ -79,7 +81,8 @@ func allMoot(ids []string, moot map[string]bool) bool {
 }
 
 // gateHeldEpics returns the ids a gate holds: the members (GateMembers) of
-// the gate of every milestone an epic, a track or a gates entry names.
+// the gate of every milestone an epic, a track or a gates entry names, and
+// each member's live_after targets.
 func gateHeldEpics(g *model.EpicGraph) map[string]bool {
 	milestones := map[string]bool{}
 	for i := range g.Epics {
@@ -98,6 +101,16 @@ func gateHeldEpics(g *model.EpicGraph) map[string]bool {
 		members, _ := GateMembers(g, m)
 		for _, id := range members {
 			out[id] = true
+		}
+	}
+	// A member's live_after target holds the gate too: the member stays red
+	// until it is done (spec/backlog/live-after.md).
+	byID := epicsByID(g)
+	for id := range maps.Clone(out) {
+		if e := byID[id]; e != nil {
+			for _, l := range e.LiveAfter {
+				out[l.ID] = true
+			}
 		}
 	}
 	return out
