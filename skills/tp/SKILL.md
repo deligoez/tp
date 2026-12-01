@@ -697,7 +697,7 @@ refusal and its exit code — is under the same form in [REFERENCE.md](REFERENCE
 | `tp epic add --bulk <ndjson>` | Add or replace many, all or none |
 | `tp epic set <id> <field>=<value>` | Set one epic field |
 | `tp epic set <milestones\|opens_after\|gates\|tag_checks\|owners>=<json>` | Replace a top-level object |
-| `tp epic set gates.<m>.<threshold\|purpose\|deferrable\|members>=<value>` | Edit one gate |
+| `tp epic set gates.<m>.<threshold\|purpose\|deferrable\|members\|live_holds_on>=<value>` | Edit one gate |
 | `tp epic remove <id>` | Remove an epic nothing depends on |
 | `tp epic remove <id> --force` | Also drop its edges, memberships and groups |
 | `tp epic rename <old> <new>` | Rename an id in the graph and its bound task files (v1.39.0) |
