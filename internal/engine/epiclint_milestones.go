@@ -52,6 +52,12 @@ func lintEpicMissingWhy(g *model.EpicGraph) []EpicLintFinding {
 					fmt.Sprintf("edge %q -> %s has no why", e.ID, epicDepLabel(d)), append([]string{e.ID}, d.Names()...)...))
 			}
 		}
+		for _, l := range e.LiveAfter {
+			if strings.TrimSpace(l.Why) == "" {
+				out = append(out, epicError(EpicRuleMissingWhy,
+					fmt.Sprintf("live_after %q -> %q has no why", e.ID, l.ID), e.ID, l.ID))
+			}
+		}
 	}
 	return out
 }
