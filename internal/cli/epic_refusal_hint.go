@@ -24,6 +24,7 @@ var epicRuleRefusedHints = map[string]string{
 	engine.EpicRuleOpensAfterCycle:            "drop or redirect one opens_after entry of the cycle; a milestone without an entry opens after the previous one of its track",
 	engine.EpicRuleLiveAfterShape:             "name in live_after only other epics, each once, and none the epic already depends on: a plain edge already holds the work",
 	engine.EpicRuleLiveAfterOpensLater:        "move the live_after target to the gate's milestone or an earlier one, or drop the entry (tp epic set <id> live_after=<json>)",
+	engine.EpicRuleLiveHoldsOn:                "name a condition epic of the graph in gates.<m>.live_holds_on, or unset it (tp epic set gates.<m>.live_holds_on=)",
 	engine.EpicRuleForbiddenDependency:        "drop the edge, or the any-of member, the forbidden_edges rule forbids (its why is in the message), or change the rule with tp epic import",
 }
 

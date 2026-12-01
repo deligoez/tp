@@ -61,7 +61,7 @@ func lintEpicDeferrableRequired(g *model.EpicGraph) []EpicLintFinding {
 // member stays red until d is done. It names the first such member, in gate
 // order.
 func deferrableLiveAfterFinding(g *model.EpicGraph, m, d string, members []string, undone func(string) bool) (EpicLintFinding, bool) {
-	if !undone(d) {
+	if !undone(d) || !GateHoldsLive(g, m) {
 		return EpicLintFinding{}, false
 	}
 	byID := epicsByID(g)

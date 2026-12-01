@@ -45,6 +45,12 @@ const (
 	// EpicRuleLiveAfterOpensLater is the error on a gate member whose
 	// live_after target is in a milestone opening after that gate.
 	EpicRuleLiveAfterOpensLater = "live-after-opens-later"
+	// EpicRuleLiveHoldsOn is the error on a gate whose live_holds_on names
+	// no epic, or an epic that is no condition.
+	EpicRuleLiveHoldsOn = "live-holds-on"
+	// EpicRuleLiveAfterUnenforced is the warning on a live_after no gate
+	// holds and no condition carries.
+	EpicRuleLiveAfterUnenforced = "live-after-unenforced"
 )
 
 // Tag and warning rules of the epic graph lint (spec/1.3.0.md §4).
@@ -156,6 +162,8 @@ func LintEpicGraph(g *model.EpicGraph, unknown []EpicGraphUnknownKey) []EpicLint
 	out = append(out, lintEpicMissingWhy(g)...)
 	out = append(out, lintEpicLiveAfterShape(g)...)
 	out = append(out, lintEpicLiveAfterOpensLater(g)...)
+	out = append(out, lintEpicLiveHoldsOn(g)...)
+	out = append(out, lintEpicLiveAfterUnenforced(g)...)
 	out = append(out, lintEpicMilestones(g)...)
 	out = append(out, lintEpicOpensAfter(g)...)
 	out = append(out, lintEpicGateMembers(g)...)
