@@ -29,9 +29,13 @@ func lintEpicLiveAfterOpensLater(g *model.EpicGraph) []EpicLintFinding {
 			}
 			who := fmt.Sprintf("gate member %q of milestone %q", w.Holder, w.Gate)
 			ids := []string{w.Holder, l.ID}
-			if w.Via != "" {
+			switch {
+			case w.Via != "" && w.Via == w.Member:
 				who = fmt.Sprintf("%q, whose hold the gate member %q of milestone %q carries,", w.Holder, w.Via, w.Gate)
 				ids = append(ids, w.Via)
+			case w.Via != "":
+				who = fmt.Sprintf("%q, whose hold condition %q carries, which gate member %q of milestone %q depends on,", w.Holder, w.Via, w.Member, w.Gate)
+				ids = append(ids, w.Via, w.Member)
 			}
 			out = append(out, epicError(EpicRuleLiveAfterOpensLater,
 				fmt.Sprintf("%s goes live after %q, in milestone %q, which opens after that gate: neither can move",

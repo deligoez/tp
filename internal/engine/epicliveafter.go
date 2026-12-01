@@ -80,14 +80,18 @@ func conditionLiveHolders(g *model.EpicGraph, c *model.Epic) []string {
 // the gate.
 type liveHoldWait struct {
 	Holder, Gate, Via string
+	// Member is the gate member the wait runs through: the holder, Via, or a
+	// member depending on Via through plain edges.
+	Member string
 }
 
 // liveHoldWaits returns every gate wait on a live_after hold, in tracked
 // milestone order, and the set of holders something enforces: a gate that
 // holds live itself, or a condition not yet done carrying the hold, a gate
 // member or not. A gate waits on the holds a condition carries when that
-// condition is an effective member or a transitive dependency of one: the
-// member cannot be done before the condition is.
+// condition, not yet done, is an effective member or one of its pending
+// plain-edge dependencies (pendingDependencyClosure): the member cannot be
+// done before the condition is.
 func liveHoldWaits(g *model.EpicGraph) (waits []liveHoldWait, enforced map[string]bool) {
 	carried, enforced := carriedLiveHolds(g)
 	for _, m := range trackedMilestones(g) {
@@ -98,11 +102,11 @@ func liveHoldWaits(g *model.EpicGraph) (waits []liveHoldWait, enforced map[strin
 			}
 			if GateHoldsLive(g, m) {
 				enforced[id] = true
-				waits = append(waits, liveHoldWait{Holder: id, Gate: m})
+				waits = append(waits, liveHoldWait{Holder: id, Gate: m, Member: id})
 			}
-			for _, via := range dependencyClosure(g, id) {
+			for _, via := range pendingDependencyClosure(g, id) {
 				for _, h := range carried[via] {
-					waits = append(waits, liveHoldWait{Holder: h, Gate: m, Via: via})
+					waits = append(waits, liveHoldWait{Holder: h, Gate: m, Via: via, Member: id})
 				}
 			}
 		}
@@ -126,22 +130,25 @@ func carriedLiveHolds(g *model.EpicGraph) (carried map[string][]string, enforced
 	return carried, enforced
 }
 
-// dependencyClosure returns id and every epic it depends on transitively,
-// through plain edges and any-of members alike, id first and then in the
-// order the walk meets them, once each.
-func dependencyClosure(g *model.EpicGraph, id string) []string {
-	out, seen := []string{id}, map[string]bool{id: true}
-	for i := 0; i < len(out); i++ {
-		k := epicIndex(g, out[i])
-		if k < 0 {
-			continue
+// pendingDependencyClosure returns id and every epic it must wait for
+// transitively, id first and then in the order the walk meets them, once
+// each: the walk follows plain edges only, since an any-of group can be
+// satisfied by another member, and stops at a done epic, which waits for
+// nothing more. A done id gives an empty closure.
+func pendingDependencyClosure(g *model.EpicGraph, id string) []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(dep string) {
+		if k := epicIndex(g, dep); !seen[dep] && k >= 0 && g.Epics[k].Done == nil {
+			seen[dep] = true
+			out = append(out, dep)
 		}
-		for _, d := range g.Epics[k].DependsOn {
-			for _, dep := range d.Names() {
-				if !seen[dep] {
-					seen[dep] = true
-					out = append(out, dep)
-				}
+	}
+	add(id)
+	for i := 0; i < len(out); i++ {
+		for _, d := range g.Epics[epicIndex(g, out[i])].DependsOn {
+			if !d.IsGroup() {
+				add(d.ID)
 			}
 		}
 	}
