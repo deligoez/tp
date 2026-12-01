@@ -23,8 +23,9 @@ enforced nowhere. Naming the condition moves the enforcement instead of dropping
 **What else reads it.**
 
 - `live-after-opens-later` follows the enforcer. A gate waits on a hold when its member is the
-  holder and the gate holds live itself, or when its member is a condition carrying the hold. A
-  target in a milestone opening after that gate is an error. This also closes the v1.38.0 path
+  holder and the gate holds live itself, or when a condition carrying the hold, not yet done, is
+  its member or a pending dependency of one through plain edges (an any-of group can be satisfied
+  another way). A target in a milestone opening after that gate is an error. This also closes the v1.38.0 path
   where a gate member condition depends on a holder whose target opens later.
 - The new warning `live-after-unenforced` names an epic whose `live_after` no gate holds and no
   condition carries. Measured on the requesting graph before this release, all six holders were
