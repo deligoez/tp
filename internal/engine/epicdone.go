@@ -41,6 +41,21 @@ func RecordEpicDone(id, evidence, start string, at time.Time) func(*model.EpicGr
 		if files := bound[id]; len(files) > 0 {
 			return &EpicDoneRefusedError{ID: id, Reason: files[0] + " is bound to it, so its status is derived"}
 		}
+		if e.Condition {
+			// A condition that switches epics on waits until none of its
+			// direct dependencies is held from going live.
+			states, err := DeriveEpicStates(g, bound)
+			if err != nil {
+				return err
+			}
+			var deps []string
+			for _, d := range e.DependsOn {
+				deps = append(deps, d.Names()...)
+			}
+			if held := liveHeldReason(g, deps, states); held != "" {
+				return &EpicDoneRefusedError{ID: id, Reason: held}
+			}
+		}
 		e.Done = &model.EpicDone{At: at.UTC(), Evidence: evidence}
 		return nil
 	}
