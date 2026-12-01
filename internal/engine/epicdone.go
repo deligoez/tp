@@ -52,7 +52,7 @@ func RecordEpicDone(id, evidence, start string, at time.Time) func(*model.EpicGr
 			if err != nil {
 				return err
 			}
-			if held := liveHeldReason(g, conditionLiveHolders(g, e), states); held != "" {
+			if held := conditionLiveHeldReason(g, e, states); held != "" {
 				return &EpicDoneRefusedError{ID: id, Reason: held, LiveHeld: true}
 			}
 		}

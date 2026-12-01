@@ -345,7 +345,7 @@ func classifyEpicWriteError(err error, opts *epicWriteOpts) (code int, message, 
 
 // epicLiveHeldRefusedHint answers a met or done record refused because an
 // epic is built but not yet allowed live.
-const epicLiveHeldRefusedHint = "record the live_after targets the message names done first (tp epic done <target> --evidence), or drop the hold with tp epic set <id> live_after=[] if the epic may go live without them"
+const epicLiveHeldRefusedHint = "record the live_after targets the message names done first (tp epic done <target> --evidence), or drop the hold with tp epic set <id> live_after=[] if the epic may go live without them; a hold a gate hands a condition goes with tp epic set gates.<m>.live_holds_on="
 
 // epicLiveHeldRefusal reports whether err is a met or done refusal that a
 // live_after hold caused.
