@@ -40,6 +40,12 @@ type epicWriteResult struct {
 	// Rows is tp epic apply --dry-run's report of what each payload row did;
 	// absent elsewhere.
 	Rows *[]epicApplyRowAction `json:"rows,omitempty"`
+	// Renamed, TaskFiles and Mentions are a rename's report (tp epic rename,
+	// an apply rename row): the renames in order, the task files rebound
+	// (named only, under --dry-run) and the text still naming an old id.
+	Renamed   []epicRename         `json:"renamed,omitempty"`
+	TaskFiles []string             `json:"task_files,omitempty"`
+	Mentions  []engine.EpicMention `json:"mentions,omitempty"`
 }
 
 func newEpicAddCmd() *cobra.Command {
@@ -225,6 +231,9 @@ type epicWriteOpts struct {
 	apply  bool
 	dryRun bool
 	rows   *[]epicApplyRowAction
+	// renames collects the renames the write carried out; nil when it can
+	// carry none.
+	renames *[]epicRename
 }
 
 // writeEpicGraph runs one locked, lint-checked write of .tp/epics.json with
@@ -239,10 +248,21 @@ func writeEpicGraph(cmd *cobra.Command, mutate func(*model.EpicGraph) error) {
 // stale revision, 3 on a file error.
 func writeEpicGraphWith(opts epicWriteOpts, mutate func(*model.EpicGraph) error) {
 	count := 0
+	var mentions []engine.EpicMention
+	var bound map[string][]string
+	if opts.renames != nil {
+		bound = renameBoundIndex()
+	}
 	counted := func(g *model.EpicGraph) error {
 		conditions := engine.EpicConditions(g)
+		if opts.renames != nil {
+			*opts.renames = nil
+		}
 		if err := mutate(g); err != nil {
 			return err
+		}
+		if opts.renames != nil {
+			mentions = renameMentions(g, *opts.renames)
 		}
 		if err := engine.RefuseNewConditions(g, conditions, "."); err != nil {
 			return err
@@ -260,6 +280,10 @@ func writeEpicGraphWith(opts epicWriteOpts, mutate func(*model.EpicGraph) error)
 	}
 	if opts.dryRun {
 		result.Rows = opts.rows
+	}
+	if opts.renames != nil && len(*opts.renames) > 0 {
+		result.Renamed, result.Mentions = *opts.renames, mentions
+		result.TaskFiles = rebindRenamedFiles(bound, *opts.renames, !opts.dryRun)
 	}
 	if err := output.JSON(result); err != nil {
 		output.Error(ExitFile, err.Error(), internalEncodeHint)
@@ -301,6 +325,7 @@ func classifyEpicWriteError(err error, opts *epicWriteOpts) (code int, message, 
 	}{
 		{new(*engine.EpicStaleRevisionError), ExitState, epicStaleRevisionHint},
 		{new(*engine.EpicRemoveRefusedError), ExitValidation, epicRemoveRefusedHint},
+		{new(*engine.EpicRenameRefusedError), ExitValidation, epicRenameRefusedHint},
 		{new(*engine.EpicConditionRefusedError), ExitValidation, epicConditionRefusedHint},
 		{new(*engine.GateMetRefusedError), ExitValidation, epicGateMetRefusedHint},
 		{new(*engine.EpicDoneRefusedError), ExitValidation, epicDoneRefusedHint},

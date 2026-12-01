@@ -120,6 +120,7 @@ var commandSides = map[string]string{
 	"tp epic milestone add": sideNone,
 	"tp epic ready":         sideNone,
 	"tp epic remove":        sideNone,
+	"tp epic rename":        sideNone,
 	"tp epic review":        sideNone,
 	"tp epic scope":         sideNone,
 	"tp epic set":           sideNone,
