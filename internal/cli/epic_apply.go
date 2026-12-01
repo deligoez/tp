@@ -101,7 +101,10 @@ func runEpicApply(cmd *cobra.Command, args []string) error {
 	dryRun, _ := cmd.Flags().GetBool("dry-run")
 	rows := make([]epicApplyRowAction, 0, len(steps))
 	var renames []epicRename
-	opts := epicWriteOpts{ifRevision: epicIfRevision(cmd), apply: true, dryRun: dryRun, rows: &rows, bulkLines: map[string][]int{}, renames: &renames}
+	opts := epicWriteOpts{ifRevision: epicIfRevision(cmd), apply: true, dryRun: dryRun, rows: &rows, bulkLines: map[string][]int{}}
+	if slices.ContainsFunc(steps, func(s epicApplyStep) bool { return s.rename != nil }) {
+		opts.renames = &renames // only a rename reads the bound task files
+	}
 	for i := range steps {
 		for _, id := range steps[i].ids {
 			opts.bulkLines[id] = append(opts.bulkLines[id], steps[i].line)
