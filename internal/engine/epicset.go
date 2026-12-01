@@ -27,10 +27,10 @@ var EpicGraphSetKeys = []string{"milestones", "opens_after", "gates", "tag_check
 
 // EpicFieldSetKeys are the epic fields tp epic set <id> writes. title,
 // milestone, acceptance and description take the value as written, a blank
-// description unsetting it; tags, depends_on and owner take JSON, an empty
-// owner list unsetting it; root and condition take true or false. The id is
-// not settable: it is the epic's identity.
-var EpicFieldSetKeys = []string{"title", "milestone", "tags", "depends_on", "acceptance", "description", "root", "condition", "owner"}
+// description unsetting it; tags, depends_on, live_after and owner take JSON,
+// an empty owner or live_after list unsetting it; root and condition take
+// true or false. The id is not settable: it is the epic's identity.
+var EpicFieldSetKeys = []string{"title", "milestone", "tags", "depends_on", "live_after", "acceptance", "description", "root", "condition", "owner"}
 
 // ParseEpicGraphSet decodes value for one of EpicGraphSetKeys and returns the
 // mutation that replaces that whole object, or for gates.<m>.<field> the one
@@ -243,6 +243,15 @@ func epicFieldSetter(field, value string) (func(*model.Epic), error) {
 			return nil, err
 		}
 		return func(e *model.Epic) { e.DependsOn = deps }, nil
+	case "live_after":
+		var live []model.EpicLiveEdge
+		if err := decodeStrict(value, &live); err != nil {
+			return nil, err
+		}
+		if len(live) == 0 {
+			live = nil
+		}
+		return func(e *model.Epic) { e.LiveAfter = live }, nil
 	case "owner":
 		var owner []string
 		if err := decodeStrict(value, &owner); err != nil {
