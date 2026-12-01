@@ -446,7 +446,9 @@ Every rule identifier tp can put in a `findings[].rule` field, and the command t
 | `unknown-key` | `tp epic lint` | error | A key outside the epic graph file's schema |
 | `missing-why` | `tp epic lint` | error | An edge, an any-of group, a `live_after` entry or a `forbidden_edges` rule has no `why`, or one that is empty once trimmed |
 | `live-after-shape` | `tp epic lint` | error | A `live_after` entry names the epic itself, an epic it already has a plain `depends_on` edge to, or a target the list names before |
-| `live-after-opens-later` | `tp epic lint` | error | A gate member's `live_after` target sits in a milestone that opens after that gate, so the gate waits on the target and the target's milestone waits on the gate |
+| `live-after-opens-later` | `tp epic lint` | error | A `live_after` target a gate waits on sits in a milestone that opens after that gate, so the gate waits on the target and the target's milestone waits on the gate. The gate waits when the holder is its member and the gate holds live holds itself, or when a condition carrying the hold (a direct dependent, or a gate's `live_holds_on`) is its member |
+| `live-after-unenforced` | `tp epic lint` | warning | An epic has a `live_after` that no gate holds (it is no effective member of a gate holding live holds itself) and no condition carries (none depends on it directly, and no `live_holds_on` gate counts it a member), so the hold is read nowhere |
+| `live-holds-on` | `tp epic lint` | error | A gate's `live_holds_on` names no epic, or an epic that is no condition |
 | `forbidden-dependency` | `tp epic lint` | error | A direct edge, or an any-of member, from an epic a `forbidden_edges` rule's `from` selects to one its `to` selects (selectors: `epic`, `milestone`, `tag`, or `track_of`, the track holding the named milestone); one finding per edge, naming both epics and the rule's `why`. Transitive paths are not checked |
 | `unknown-milestone` | `tp epic lint` | error | An epic's `milestone` is absent or in no track, or `opens_after` names a milestone in no track |
 | `later-milestone-dependency` | `tp epic lint` | error | An epic depends on one in a later milestone of the same track; edges across tracks are free. An `any_of` group is reported only when every member is in a later milestone of the track |
@@ -616,6 +618,8 @@ owns the spec written for it; the graph is designed and reviewed the way a spec 
   live but not before it is built, such as a text a feature needs before it is switched on. It
   never holds the work; it keeps the epic red in its milestone's gate, so the gate cannot record
   `--met`, and a condition that depends on the epic cannot be recorded done until the targets are.
+  Where the release is a condition rather than the gate, the gate names it in `live_holds_on`: the
+  gate stays green on built work and that condition carries the holds.
 - **The graph gates the work.** While a bound file's epic has a dependency not done, `tp next`,
   `tp ready` and `tp claim` offer no task and name `blocked_by_epics`, and `tp resume` reports
   `epic-blocked`, so `tp run` stops instead of driving a unit that cannot move; a `wip` task still
