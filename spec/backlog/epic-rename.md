@@ -25,4 +25,6 @@ must repair. Rewriting text mentions: an id inside prose may be a word, and the 
 **Non-goals.** Review state is not carried: the old id's `--epic` slice stays behind, and a slice
 holding the epic sees its text changed and reviews it again. A bound file outside the repository is
 not rebound; one inside it that cannot be read stops the rename (exit 3) before the graph is written.
-Text output (`--text`) is not provided.
+One that can be read but not written is left behind: the others are still rebound, and the refusal
+names each file left with the command that rebinds it. The graph write and the file writes are not
+one transaction. Text output (`--text`) is not provided.
