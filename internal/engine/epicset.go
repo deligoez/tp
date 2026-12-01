@@ -109,8 +109,9 @@ func parseGatesSet(value string) (func(*model.EpicGraph) error, error) {
 // EpicGateFieldSetKeys are the gate fields tp epic set gates.<m>.<field>
 // writes: threshold and purpose take the text as written, deferrable and
 // members a comma-separated id list or a JSON array of ids, empty to clear
-// (members [] is the implicit list).
-var EpicGateFieldSetKeys = []string{"threshold", "purpose", "deferrable", "members"}
+// (members [] is the implicit list); live_holds_on takes a condition's id,
+// empty to unset.
+var EpicGateFieldSetKeys = []string{"threshold", "purpose", "deferrable", "members", "live_holds_on"}
 
 // parseGateFieldSet decodes value for gates.<m>.<field>, rest being
 // <m>.<field>, and returns the mutation editing that one gate: it creates the
@@ -150,6 +151,9 @@ func gateFieldSetter(field, value string) (func(*model.EpicGate), error) {
 		return func(gate *model.EpicGate) { gate.Threshold = value }, nil
 	case "purpose":
 		return func(gate *model.EpicGate) { gate.Purpose = value }, nil
+	case "live_holds_on":
+		id := strings.TrimSpace(value)
+		return func(gate *model.EpicGate) { gate.LiveHoldsOn = id }, nil
 	case "deferrable":
 		ids, err := parseGateIDList(value)
 		if err != nil {

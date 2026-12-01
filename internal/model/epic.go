@@ -94,6 +94,10 @@ type EpicGate struct {
 	Threshold  string   `json:"threshold,omitempty"`
 	Purpose    string   `json:"purpose,omitempty"`
 	Met        *GateMet `json:"met,omitempty"`
+	// LiveHoldsOn names the condition that carries this gate's members'
+	// live_after holds: the gate's colour ignores them, and that condition's
+	// done waits for them instead. Empty, the gate holds them itself.
+	LiveHoldsOn string `json:"live_holds_on,omitempty"`
 }
 
 // GateMet records a gate's threshold as met: when, on what evidence, and the

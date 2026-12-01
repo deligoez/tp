@@ -35,7 +35,7 @@ var (
 		"id": true, "title": true, "milestone": true, "tags": true, "depends_on": true, "live_after": true, "acceptance": true, "description": true, "root": true,
 		"condition": true, "owner": true, "estimate_minutes": true, "claimed": true, "done": true,
 	}
-	knownEpicGateKeys     = map[string]bool{"members": true, "deferrable": true, "threshold": true, "purpose": true, "met": true}
+	knownEpicGateKeys     = map[string]bool{"members": true, "deferrable": true, "threshold": true, "purpose": true, "met": true, "live_holds_on": true}
 	knownEpicTagCheckKeys = map[string]bool{"provided_by": true, "direct": true}
 	knownEpicDepKeys      = map[string]bool{"id": true, "any_of": true, "why": true}
 	knownEpicLiveKeys     = map[string]bool{"id": true, "why": true}
