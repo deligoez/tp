@@ -2,6 +2,7 @@ package engine
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -77,6 +78,35 @@ func TestLintEpicGraph_LiveAfterShape(t *testing.T) {
 	for _, f := range findings {
 		assert.Equal(t, EpicSeverityError, f.Severity)
 	}
+}
+
+// A live_after target of a gate member holds that gate, so it is never moot
+// even when the only plain edges to it come from moot epics.
+func TestMootEpics_ALiveAfterTargetOfAGateMemberIsNotMoot(t *testing.T) {
+	g := liveAfterGraph(model.EpicLiveEdge{ID: "t", Why: "f goes live with t's text"})
+	y := dependsOn("y", "A", "t")
+	z := dependsOn("z", "A")
+	z.Done = &model.EpicDone{At: time.Now(), Evidence: "done"}
+	x := dependsOn("x", "A")
+	x.DependsOn = []model.EpicDep{{AnyOf: []string{"y", "z"}, Why: "either"}}
+	g.Epics = append(g.Epics, y, z, x)
+	g.Gates = map[string]model.EpicGate{"A": {Members: []string{"f", "x"}}}
+	states, err := DeriveEpicStates(g, nil)
+	require.NoError(t, err)
+	moot := MootEpics(g, states)
+	assert.True(t, moot["y"], "y lost its group")
+	assert.False(t, moot["t"], "t holds f's release")
+}
+
+// A deferrable epic a gate member goes live after is required all the same:
+// the member stays red until it is done, so the deferral changes nothing.
+func TestLintEpicGraph_DeferrableLiveAfterTargetIsRequired(t *testing.T) {
+	g := liveAfterGraph(model.EpicLiveEdge{ID: "t", Why: "f goes live with t's text"})
+	g.Gates = map[string]model.EpicGate{"A": {Members: []string{"f"}, Deferrable: []string{"t"}}}
+	found := findingsOf(t, LintEpicGraph(g, nil), EpicRuleDeferrableRequired)
+	require.Len(t, found, 1, "%v", found)
+	assert.ElementsMatch(t, []string{"t", "f"}, found[0].Epics)
+	assert.Contains(t, found[0].Message, "goes live after it")
 }
 
 // The markdown export lists what an epic goes live after in its depends-on
