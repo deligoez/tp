@@ -8,9 +8,9 @@ relation into the acceptance text hid it from tp.
 
 **What the edge does.**
 
-- It never blocks work. `tp epic ready`, `tp next`, the critical path, downstream counts, the
-  actionable conditions and the plan map's layout read `depends_on` and do not read `live_after`.
-  The holding epic can be claimed, built and recorded done as before.
+- It never blocks work. `tp epic ready`, `tp next`, the critical path, downstream counts and the
+  plan map's layout read `depends_on` and do not read `live_after`. The holding epic can be claimed,
+  built and recorded done as before.
 - An epic is *live-held* while a `live_after` target is not done. `held` already names an epic
   waiting on a condition, so the new reports say `live_held`: `tp epic status` lists each tracked
   milestone's live-held epics as `live_held: [{id, by}]`, `by` the targets not done, and `tp epic
@@ -25,7 +25,13 @@ relation into the acceptance text hid it from tp.
   does not.
 - `tp epic done` on a **condition** is refused while an epic the condition depends on directly is
   held. A go-live condition that names the features it switches on cannot be recorded before their
-  texts exist.
+  texts exist; until then the condition is not actionable, with reason `live_held`, so no operator
+  list asks for a decision tp would refuse.
+- What the gate needs, the gate reads: a member's targets are in `tp epic scope`'s closure and its
+  fingerprint, are never moot, and a deferrable one is `deferrable-required`. A member's target in a
+  milestone that opens after the gate is a lint error (`live-after-opens-later`), since neither could
+  move. The epic review block lists the edges after `depends_on`, and `tp epic export --md` in the
+  same cell, marked `live after`.
 - The rest is reference integrity, the same as `depends_on`: a target must be an epic of the graph,
   not the epic itself, and not also a `depends_on` edge of the same epic (lint errors). Writers
   that take `depends_on` take `live_after` the same way (`tp epic add`, its bulk rows, `tp epic set
