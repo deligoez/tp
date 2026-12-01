@@ -308,6 +308,12 @@ func lintEpicDangling(g *model.EpicGraph) []EpicLintFinding {
 				}
 			}
 		}
+		for _, l := range e.LiveAfter {
+			if !ids[l.ID] {
+				out = append(out, epicError(EpicRuleDanglingReference,
+					fmt.Sprintf("epic %q goes live after %q, which names no epic", e.ID, l.ID), e.ID, l.ID))
+			}
+		}
 	}
 	milestones := map[string]bool{}
 	for _, track := range g.Milestones {
