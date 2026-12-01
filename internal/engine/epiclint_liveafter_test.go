@@ -131,6 +131,35 @@ func TestMilestoneScope_TakesAMembersLiveAfterTarget(t *testing.T) {
 	assert.NotEqual(t, with, gateScopeFingerprint(g, "A", epicsByID(g)))
 }
 
+// A condition whose one direct dependency is done and held by one target is
+// not actionable, reason live_held; once the target is done it is.
+func TestConditionsNotActionable_LiveHeldDependency(t *testing.T) {
+	g := liveAfterGraph(model.EpicLiveEdge{ID: "t", Why: "f goes live with t's text"})
+	g.Epics[1].Done = &model.EpicDone{At: time.Now(), Evidence: "built"}
+	c := dependsOn("go", "A", "f")
+	c.Condition, c.Acceptance = true, "switched on"
+	g.Epics = append(g.Epics, c)
+	reasons := func() []string {
+		states, err := DeriveEpicStates(g, nil)
+		require.NoError(t, err)
+		return ConditionsNotActionable(g, states, MilestoneGates(g, states), nil)["go"]
+	}
+	assert.Contains(t, reasons(), NotActionableLiveHeld)
+	g.Epics[2].Done = &model.EpicDone{At: time.Now(), Evidence: "signed"}
+	assert.NotContains(t, reasons(), NotActionableLiveHeld)
+}
+
+// The opens-later check reads a gate member at any place in the graph, the
+// first included.
+func TestLintEpicGraph_LiveAfterOpensLaterFirstEpic(t *testing.T) {
+	g := liveAfterGraph(model.EpicLiveEdge{ID: "t", Why: "f goes live with t's text"})
+	g.Epics[0], g.Epics[1] = g.Epics[1], g.Epics[0]
+	g.Milestones = [][]string{{"A", "B"}}
+	g.Epics[2].Milestone = "B"
+	g.Gates = map[string]model.EpicGate{"A": {Members: []string{"f"}}}
+	require.Len(t, findingsOf(t, LintEpicGraph(g, nil), EpicRuleLiveAfterOpensLater), 1)
+}
+
 // The markdown export lists what an epic goes live after in its depends-on
 // cell, after the edges and marked apart.
 func TestEpicGraphMarkdown_LiveAfter(t *testing.T) {
