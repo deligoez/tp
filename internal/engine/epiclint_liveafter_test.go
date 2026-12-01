@@ -39,6 +39,28 @@ func TestLintEpicGraph_LiveAfterDanglingAndMissingWhy(t *testing.T) {
 	require.Len(t, findingsOf(t, findings, EpicRuleMissingWhy), 1)
 }
 
+// A gate member that goes live after an epic of a milestone opening after
+// its own gate can never release: the gate waits on the target, the target's
+// milestone on the gate. A target in the same or an earlier milestone, or a
+// holder outside the gate, is not reported.
+func TestLintEpicGraph_LiveAfterOpensLater(t *testing.T) {
+	g := liveAfterGraph(model.EpicLiveEdge{ID: "t", Why: "f goes live with t's text"})
+	g.Milestones = [][]string{{"A", "B"}}
+	g.Epics[2].Milestone = "B"
+	g.Gates = map[string]model.EpicGate{"A": {Members: []string{"f"}}}
+	found := findingsOf(t, LintEpicGraph(g, nil), EpicRuleLiveAfterOpensLater)
+	require.Len(t, found, 1, "%v", found)
+	assert.Equal(t, []string{"f", "t"}, found[0].Epics)
+	assert.Contains(t, found[0].Message, `"B"`)
+
+	g.Gates = map[string]model.EpicGate{"A": {Members: []string{"b"}}}
+	assert.Empty(t, findingsOf(t, LintEpicGraph(g, nil), EpicRuleLiveAfterOpensLater), "f holds no gate")
+
+	g.Epics[2].Milestone = "A"
+	g.Gates = map[string]model.EpicGate{"A": {Members: []string{"f"}}}
+	assert.Empty(t, findingsOf(t, LintEpicGraph(g, nil), EpicRuleLiveAfterOpensLater), "same milestone")
+}
+
 // The epic itself, a depends_on target and a repeated target are each a
 // live-after-shape error.
 func TestLintEpicGraph_LiveAfterShape(t *testing.T) {
