@@ -68,6 +68,7 @@ func TestEpicLiveAfter_HoldsTheGateAndShowsInStatus(t *testing.T) {
 	_, stderr, code = runTP(t, dir, "epic", "gate", "A", "--met", "--evidence", "shipped")
 	assert.Equal(t, 1, code)
 	assert.Contains(t, stderr, `\"f\" goes live after \"t\"`)
+	assert.Contains(t, stderr, "live_after=", "the hint names the live_after way out")
 
 	stdout, _, code = runTP(t, dir, "epic", "status")
 	require.Equal(t, 0, code)
@@ -85,6 +86,7 @@ func TestEpicLiveAfter_ConditionWaitsForItsDependencies(t *testing.T) {
 	_, stderr, code := runTP(t, dir, "epic", "done", "go", "--evidence", "switched on")
 	assert.Equal(t, 1, code)
 	assert.Contains(t, stderr, `\"f\" goes live after \"t\"`)
+	assert.Contains(t, stderr, "live_after=", "the hint names the live_after way out")
 
 	_, _, code = runTP(t, dir, "epic", "done", "t", "--evidence", "text signed")
 	require.Equal(t, 0, code)
