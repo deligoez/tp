@@ -1,0 +1,58 @@
+package engine
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/deligoez/tp/internal/model"
+)
+
+// liveAfterGraph has feature f, buildable on its own, going live only after
+// text t; base b is a plain dependency of f.
+func liveAfterGraph(live ...model.EpicLiveEdge) *model.EpicGraph {
+	f := dependsOn("f", "A", "b")
+	f.LiveAfter = live
+	return &model.EpicGraph{
+		Version:    1,
+		Milestones: [][]string{{"A"}},
+		Epics:      []model.Epic{dependsOn("b", "A"), f, dependsOn("t", "A")},
+	}
+}
+
+// A well-formed live_after edge draws no finding.
+func TestLintEpicGraph_LiveAfterCleanEdge(t *testing.T) {
+	findings := LintEpicGraph(liveAfterGraph(model.EpicLiveEdge{ID: "t", Why: "f goes live with t's text"}), nil)
+	for _, rule := range []string{EpicRuleDanglingReference, EpicRuleMissingWhy, EpicRuleLiveAfterShape} {
+		assert.Empty(t, findingsOf(t, findings, rule), rule)
+	}
+}
+
+// A target no epic carries is dangling, and a blank why is missing.
+func TestLintEpicGraph_LiveAfterDanglingAndMissingWhy(t *testing.T) {
+	findings := LintEpicGraph(liveAfterGraph(model.EpicLiveEdge{ID: "nope", Why: " "}), nil)
+	dangling := findingsOf(t, findings, EpicRuleDanglingReference)
+	require.Len(t, dangling, 1)
+	assert.Equal(t, []string{"f", "nope"}, dangling[0].Epics)
+	assert.Contains(t, dangling[0].Message, `goes live after "nope"`)
+	require.Len(t, findingsOf(t, findings, EpicRuleMissingWhy), 1)
+}
+
+// The epic itself, a depends_on target and a repeated target are each a
+// live-after-shape error.
+func TestLintEpicGraph_LiveAfterShape(t *testing.T) {
+	findings := findingsOf(t, LintEpicGraph(liveAfterGraph(
+		model.EpicLiveEdge{ID: "f", Why: "itself"},
+		model.EpicLiveEdge{ID: "b", Why: "already a dependency"},
+		model.EpicLiveEdge{ID: "t", Why: "once"},
+		model.EpicLiveEdge{ID: "t", Why: "twice"},
+	), nil), EpicRuleLiveAfterShape)
+	require.Len(t, findings, 3, "%v", findings)
+	assert.Contains(t, findings[0].Message, "itself")
+	assert.Contains(t, findings[1].Message, `already depends on "b"`)
+	assert.Contains(t, findings[2].Message, `names "t" twice`)
+	for _, f := range findings {
+		assert.Equal(t, EpicSeverityError, f.Severity)
+	}
+}
