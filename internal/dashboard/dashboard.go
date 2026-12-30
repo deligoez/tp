@@ -6,7 +6,6 @@ package dashboard
 import (
 	"embed"
 	"io/fs"
-	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -18,16 +17,17 @@ import (
 //go:embed page
 var page embed.FS
 
-// Host is the only address the dashboard binds.
+// Host is the address the dashboard binds unless --listen names another.
 const Host = "127.0.0.1"
 
 // Handler serves the embedded page, and api's read models under /api/, to a
-// request whose Host is the bound address and port, or localhost with that
-// port, and whose method is GET. Every other request is refused, so the
-// server exposes no write endpoint and a rebound DNS name reaches nothing. No
-// response carries a CORS header. The page names project, the repository's
-// directory, between tp and dashboard; an empty project names none.
-func Handler(port int, project string, api API) http.Handler {
+// request whose Host is allowed (by default the bound address and port, or
+// localhost with that port; Access widens it) and whose method is GET. Every
+// other request is refused, so the server exposes no write endpoint and a
+// rebound DNS name reaches nothing. No response carries a CORS header. The
+// page names project, the repository's directory, between tp and dashboard; an
+// empty project names none.
+func Handler(port int, project string, api API, access ...Access) http.Handler {
 	sub, err := fs.Sub(page, "page")
 	if err != nil {
 		// The embed directive names page, so the sub-tree always exists.
@@ -37,8 +37,12 @@ func Handler(port int, project string, api API) http.Handler {
 	endpoints := apiHandlers(api)
 	live := newHub(func() []Payload { return api.Live() }, Tick)
 	portText := strconv.Itoa(port)
+	var who Access
+	if len(access) > 0 {
+		who = access[0]
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !allowedHost(r.Host, portText) {
+		if !who.allows(r.Host, portText) {
 			http.Error(w, "forbidden: the Host is not this dashboard's address", http.StatusForbidden)
 			return
 		}
@@ -86,14 +90,4 @@ func acceptsGzip(header string) bool {
 		return true
 	}
 	return false
-}
-
-// allowedHost reports whether host names the bound address, or localhost,
-// with port.
-func allowedHost(host, port string) bool {
-	name, p, err := net.SplitHostPort(host)
-	if err != nil || p != port {
-		return false
-	}
-	return name == Host || strings.EqualFold(name, "localhost")
 }
