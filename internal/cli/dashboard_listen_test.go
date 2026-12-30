@@ -25,7 +25,7 @@ func TestListenDashboard_ATakenDefaultPortFallsBackToAFreeOne(t *testing.T) {
 	t.Parallel()
 	port := takenPort(t)
 
-	ln, fellBack, err := listenDashboard(t.Context(), port, false)
+	ln, fellBack, err := listenDashboard(t.Context(), "127.0.0.1", port, false)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = ln.Close() })
 
@@ -39,7 +39,7 @@ func TestListenDashboard_AChosenTakenPortIsAnError(t *testing.T) {
 	t.Parallel()
 	port := takenPort(t)
 
-	ln, fellBack, err := listenDashboard(t.Context(), port, true)
+	ln, fellBack, err := listenDashboard(t.Context(), "127.0.0.1", port, true)
 	if ln != nil {
 		_ = ln.Close()
 	}
@@ -61,7 +61,7 @@ func TestListenDashboard_AFreeDefaultPortIsBoundAsItIs(t *testing.T) {
 		port := l.Addr().(*net.TCPAddr).Port
 		require.NoError(t, l.Close())
 
-		ln, fellBack, err := listenDashboard(t.Context(), port, false)
+		ln, fellBack, err := listenDashboard(t.Context(), "127.0.0.1", port, false)
 		require.NoError(t, err)
 		got := ln.Addr().(*net.TCPAddr).Port
 		_ = ln.Close()

@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strconv"
 	"syscall"
 	"time"
 
@@ -34,16 +33,18 @@ var dashboardPort int
 func newDashboardCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "dashboard",
-		Short: "Serve the read-only dashboard on 127.0.0.1 until interrupted",
+		Short: "Serve the read-only dashboard until interrupted, on 127.0.0.1 unless --listen",
 		Args:  cobra.NoArgs,
 		RunE:  runDashboard,
 	}
-	cmd.Flags().IntVar(&dashboardPort, "port", dashboardDefaultPort, "the loopback port to bind; unset, a taken default falls back to a free port")
+	cmd.Flags().IntVar(&dashboardPort, "port", dashboardDefaultPort, "the port to bind; unset, a taken default falls back to a free port")
+	cmd.Flags().StringVar(&dashboardListen, "listen", dashboard.Host, "the IP address to bind; 0.0.0.0 opens it to the network, with no password")
+	cmd.Flags().StringArrayVar(&dashboardAllowHosts, "allow-host", nil, "a host name the page may be opened under, such as mini.local (repeatable)")
 	return cmd
 }
 
 // runDashboard refuses under TP_UNATTENDED, needs a graph or a task file,
-// binds 127.0.0.1 on the port, prints the URL and serves until interrupted.
+// binds --listen on the port, prints its URLs and serves until interrupted.
 // It writes nothing to the repository.
 func runDashboard(cmd *cobra.Command, _ []string) error {
 	if engine.Unattended() {
@@ -59,7 +60,8 @@ func runDashboard(cmd *cobra.Command, _ []string) error {
 		output.Error(ExitFile, "nothing to show: no epic graph and no task file in this repository", dashboardNoSourceHint)
 		os.Exit(ExitFile)
 	}
-	ln, fellBack, err := listenDashboard(cmd.Context(), dashboardPort, cmd.Flags().Changed("port"))
+	access := dashboardAccess()
+	ln, fellBack, err := listenDashboard(cmd.Context(), access.Listen, dashboardPort, cmd.Flags().Changed("port"))
 	if err != nil {
 		msg, hint := dashboard.ListenFailure(dashboardPort, err)
 		output.Error(ExitValidation, msg, hint)
@@ -68,36 +70,18 @@ func runDashboard(cmd *cobra.Command, _ []string) error {
 	if fellBack {
 		output.Notice(fmt.Sprintf("port %d is taken; serving on a free port instead (--port pins one)", dashboardPort))
 	}
-	url := "http://" + ln.Addr().String() + "/"
-	if output.IsJSON() {
-		printResultOrExit(map[string]string{"url": url})
-	} else {
-		fmt.Println(url)
-	}
-	return serveDashboard(cmd.Context(), ln)
-}
-
-// listenDashboard binds 127.0.0.1 on port. A port the caller did not choose
-// that is taken falls back to a free port the system picks, and fellBack says
-// so; a chosen port is bound as asked or fails as itself.
-func listenDashboard(ctx context.Context, port int, chosen bool) (ln net.Listener, fellBack bool, err error) {
-	lc := &net.ListenConfig{}
-	ln, err = lc.Listen(ctx, "tcp", net.JoinHostPort(dashboard.Host, strconv.Itoa(port)))
-	if err == nil || chosen || !errors.Is(err, syscall.EADDRINUSE) {
-		return ln, false, err
-	}
-	ln, err = lc.Listen(ctx, "tcp", net.JoinHostPort(dashboard.Host, "0"))
-	return ln, err == nil, err
+	printDashboardURLs(access, ln.Addr().(*net.TCPAddr).Port)
+	return serveDashboard(cmd.Context(), ln, access)
 }
 
 // serveDashboard serves the dashboard on ln until the process is interrupted
 // or terminated, then ends every open event stream and awaits the server's
 // shutdown, returning its error.
-func serveDashboard(parent context.Context, ln net.Listener) error {
+func serveDashboard(parent context.Context, ln net.Listener, access dashboard.Access) error {
 	ctx, stop := signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	srv := &http.Server{
-		Handler:           dashboard.Handler(ln.Addr().(*net.TCPAddr).Port, engine.ProjectName("."), dashboardAPI{}),
+		Handler:           dashboard.Handler(ln.Addr().(*net.TCPAddr).Port, engine.ProjectName("."), dashboardAPI{}, access),
 		ReadHeaderTimeout: 10 * time.Second,
 		// Every request's context ends with the signal, so an open event
 		// stream returns and its response completes before Shutdown drains.

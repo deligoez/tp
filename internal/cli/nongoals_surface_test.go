@@ -63,7 +63,7 @@ claims: spawn
 close: reason-file skip-gate stdin
 commit: files
 config: dry-run extract force resolved
-dashboard: port
+dashboard: allow-host listen port
 done: auto-commit batch claim-token commit covered-by files gate-passed reason-file skip-gate stdin
 epic:
 epic add: bulk if-revision stdin
