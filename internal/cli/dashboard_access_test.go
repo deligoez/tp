@@ -75,3 +75,18 @@ func TestDashboard_ListenRefusesAPortALoopbackDashboardHolds(t *testing.T) {
 	assert.Contains(t, msg, "taken")
 }
 
+func TestDashboard_RefusesAMalformedListenOrAllowHost(t *testing.T) {
+	t.Parallel()
+	dir := epicGraphDir(t, epicChainWithGate)
+	for _, args := range [][]string{
+		{"--listen", "mini.local"},
+		{"--listen", ""},
+		{"--allow-host", "*"},
+		{"--allow-host", "mini.local:7377"},
+		{"--allow-host", "http://mini.local"},
+		{"--allow-host", ""},
+	} {
+		msg, code := runDashboardOnce(t, dir, false, args...)
+		assert.Equal(t, 2, code, "%q: %s", args, msg)
+	}
+}
