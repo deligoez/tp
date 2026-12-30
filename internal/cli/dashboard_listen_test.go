@@ -87,3 +87,14 @@ func TestListenDashboard_AWildcardBindNeverSharesALoopbackPort(t *testing.T) {
 	assert.True(t, errors.Is(err, syscall.EADDRINUSE), "%v", err)
 }
 
+// This machine opens a wildcard bind at 127.0.0.1 and any other bind at its
+// own address.
+func TestLoopbackOf_ReplacesOnlyAWildcard(t *testing.T) {
+	t.Parallel()
+	for addr, want := range map[string]string{
+		"0.0.0.0": "127.0.0.1", "::": "127.0.0.1",
+		"127.0.0.1": "127.0.0.1", "::1": "::1", "100.64.0.1": "100.64.0.1",
+	} {
+		assert.Equal(t, want, loopbackOf(addr), addr)
+	}
+}
