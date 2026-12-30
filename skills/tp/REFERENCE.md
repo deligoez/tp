@@ -3185,7 +3185,7 @@ whole. `--list` ignores `--file` and `--compact`.
 Serves the embedded page and its data on `127.0.0.1:<port>` (7377 unless `--port`), prints the URL —
 the bare URL in a TTY, `{url}` when piped or under `--json` — and serves until `SIGINT` or `SIGTERM`.
 
-**Another machine** (unreleased). `--listen <ip>` binds that address instead: `0.0.0.0` for every
+**Another machine** (v1.40.0). `--listen <ip>` binds that address instead: `0.0.0.0` for every
 interface, or one address such as a VPN's. `--allow-host <name>` (repeatable) adds a name the page
 may be opened under. For example `tp dashboard --listen 0.0.0.0 --allow-host mini.local` answers at
 `http://mini.local:7377/` as well as locally. Off loopback there is no password and no TLS: anyone who
