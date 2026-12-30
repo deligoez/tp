@@ -16,5 +16,5 @@ func ListenFailure(port int, err error) (msg, hint string) {
 			fmt.Sprintf("stop the process holding port %d, or pass --port naming a free one", port)
 	}
 	return fmt.Sprintf("cannot listen on port %d: %v", port, err),
-		fmt.Sprintf("pass --port naming a port this user may bind on %s", Host)
+		"pass --port naming a port this user may bind, and --listen an address of this machine"
 }
