@@ -23,10 +23,11 @@ jobs:
       # to 1.27.3 with no commit here and golangci-lint v2.13.2 then failed to
       # read the stdlib's export data. Raise it together with the tools, after
       # running the gate locally on the new version (TestWorkflowGoIsPinned):
-      # 1.27.4 came with golangci-lint v2.15.0 for the same reason.
+      # 1.27.4 came with golangci-lint v2.15.0 for the same reason. 1.27.5 fixes
+      # GO-2026-7038 and GO-2026-7052.
       - uses: actions/setup-go@v5
         with:
-          go-version: 1.27.4
+          go-version: 1.27.5
 
       # The dashboard's escaping test runs the page's own JavaScript in node,
       # and fails rather than skips under CI (CI=true) when node is missing.
