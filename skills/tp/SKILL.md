@@ -634,7 +634,7 @@ refusal and its exit code — is under the same form in [REFERENCE.md](REFERENCE
 | `tp export` | The task file's read model as JSON |
 | `tp export --compact` | The same, trimmed |
 | `tp export --list` | One row per task file in the repository |
-| `tp dashboard [--port N]` | Serve the read-only dashboard |
+| `tp dashboard [--port N] [--listen IP] [--allow-host NAME]` | Serve the read-only dashboard; loopback unless `--listen` |
 
 ### Spec & validation
 | Command | Purpose |
