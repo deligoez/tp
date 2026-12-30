@@ -73,3 +73,17 @@ func TestListenDashboard_AFreeDefaultPortIsBoundAsItIs(t *testing.T) {
 	}
 	t.Fatalf("every one of %d free ports fell back", attempts)
 }
+
+// An exposed bind on a port a loopback listener holds is taken, even where the
+// system would let the two share it.
+func TestListenDashboard_AWildcardBindNeverSharesALoopbackPort(t *testing.T) {
+	t.Parallel()
+	port := takenPort(t)
+
+	ln, _, err := listenDashboard(t.Context(), "0.0.0.0", port, true)
+	if ln != nil {
+		_ = ln.Close()
+	}
+	assert.True(t, errors.Is(err, syscall.EADDRINUSE), "%v", err)
+}
+
