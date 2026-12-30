@@ -33,3 +33,14 @@ func TestHandler_ServesAnAllowedHostName(t *testing.T) {
 	}
 }
 
+// DNS rebinding needs a name, so a bind off loopback serves an IP literal on
+// the bound port; a loopback bind keeps refusing one that is not its own.
+func TestHandler_ServesAnIPLiteralOnlyWhenExposed(t *testing.T) {
+	t.Parallel()
+	for _, host := range []string{"192.168.1.5:7377", "100.64.0.1:7377", "[fe80::1]:7377"} {
+		assert.Equal(t, http.StatusOK, status(dashboard.Access{Listen: "0.0.0.0"}, host), host)
+		assert.Equal(t, http.StatusForbidden, status(dashboard.Access{Hosts: []string{"mini.local"}}, host), host)
+	}
+	assert.Equal(t, http.StatusForbidden, status(dashboard.Access{Listen: "0.0.0.0"}, "192.168.1.5:7378"))
+	assert.Equal(t, http.StatusOK, status(dashboard.Access{Listen: "::1"}, "[::1]:7377"))
+}
