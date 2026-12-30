@@ -63,3 +63,15 @@ func TestDashboard_ListenOpensItToTheNetwork(t *testing.T) {
 	assert.Contains(t, msg, "taken")
 }
 
+// The reverse order: an exposed dashboard never shares a loopback one's port.
+func TestDashboard_ListenRefusesAPortALoopbackDashboardHolds(t *testing.T) {
+	t.Parallel()
+	dir := epicGraphDir(t, epicChainWithGate)
+	port := freePort(t)
+	startDashboard(t, dir, port)
+
+	msg, code := runDashboardOnce(t, dir, false, "--port", strconv.Itoa(port), "--listen", "0.0.0.0")
+	require.Equal(t, 1, code, "stderr: %s", msg)
+	assert.Contains(t, msg, "taken")
+}
+
